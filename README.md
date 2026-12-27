@@ -110,5 +110,5 @@ Bản web viết bằng HTML, CSS và JavaScript thuần, không dùng thư vi�
 
 ## Ghi công và giấy phép
 
-- Biểu tượng: UIcons của [Flaticon](https://www.flaticon.com/uicons).
-- Dự án chưa kèm giấy phép mã nguồn mở. Hãy hỏi chủ kho mã trước khi dùng lại.
+- Dự án dùng [giấy phép MIT](LICENSE): được dùng, sửa và chia sẻ lại, miễn là giữ thông báo bản quyền.
+- Riêng biểu tượng là UIcons của [Flaticon](https://www.flaticon.com/uicons), theo giấy phép của Flaticon, không thuộc giấy phép MIT.
