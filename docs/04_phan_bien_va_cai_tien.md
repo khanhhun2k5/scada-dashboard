@@ -160,10 +160,40 @@ Vòng này không đặt câu hỏi trên giấy mà điều khiển trình duy�
 
 Lịch sử của DC-02 trước ngày quấn lại 14/09/2026 từng được vẽ với ngưỡng mới 155 và 180 °C, nên trông an toàn hơn thật. Nay vạch ngưỡng đổi bậc đúng ngày: trước đó là 130 và 155 °C.
 
+### Đối chiếu với tiêu chí dựng dashboard HTML
+
+Bộ tiêu chí lấy từ hướng dẫn `build-dashboard`: thẻ chỉ số, bộ lọc chung, bảng sắp xếp được, tốc độ, in ấn, mở không cần mạng.
+
+| Tiêu chí | Đo được | Kết luận |
+|---|---|---|
+| 2–4 thẻ chỉ số, 1–3 biểu đồ | Bốn thẻ mỗi trang; trang 2 có năm biểu đồ, trang 3 có bốn biểu đồ | Vượt mức gợi ý ở trang phân tích. Giữ lại vì mỗi biểu đồ trả lời một câu hỏi riêng và số trang bị giới hạn ở ba |
+| Bộ lọc đổi mọi biểu đồ cùng lúc | Vẽ lại mất 5–26 ms trên máy phát triển | Đạt |
+| Bảng sắp xếp được | Không bảng nào có, kể cả bảng 713 dòng | **Đã sửa**: bấm tiêu đề cột để xếp tăng, giảm, rồi về thứ tự gốc |
+| In được | Ba trang in ra 4, 6 và 20 tờ | **Đã sửa**: mỗi trang một tờ A4 ngang. Bảng dài chỉ in các dòng đầu |
+| Mở không cần mạng | Không tải tài nguyên nào từ bên ngoài | Đạt |
+| Một tệp duy nhất | Gồm nhiều tệp trong `index.html` và `web/` | Chưa đạt: phải gửi cả thư mục hoặc gửi liên kết |
+
+### Rà soát hình thức bản web
+
+Ba trang được chụp ở bốn cỡ màn hình (390, 820, 1366 và 1920 px); màu được đo bằng công cụ.
+
+| Phát hiện | Cách sửa |
+|---|---|
+| Màu "Quá tải" và "Lệch pha điện áp" gần như một với người mù màu (ΔE 4,9) | Đổi hai màu; mọi cặp trong bốn nguyên nhân đạt ít nhất ΔE 10,1 |
+| Chữ trên bản đồ chỉ khoảng 5 px ở điện thoại | Bản đồ rộng 680 px, vuốt ngang, tự cuộn tới máy đang xem |
+| Hai nút lọc chỉ có biểu tượng, khó đoán | Thêm chữ dưới biểu tượng |
+| Hình phóng to cắt mất nhãn máy ở mép | Khung nhìn tính theo đúng tỉ lệ của thẻ |
+| Mức thay đổi nằm xa con số trên màn hình rộng | Đặt ngay cạnh con số |
+| Màn hình 1920 px còn nhiều khoảng trắng quanh bản đồ và bảng | Cột bản đồ rộng thêm; bảng cao vừa đủ nội dung |
+| Nút "Bảng số" và tên máy trong bảng thấp hơn 24 px | Cao ít nhất 24 px |
+| Lưới nét đứt dễ lẫn với vạch ngưỡng và dự báo | Lưới nét liền, nhạt |
+
 ### Đã cân nhắc nhưng không làm
 
 | Đề xuất | Lý do |
 |---|---|
+| Chuyển sang thư viện Chart.js | Phải tải từ mạng ngoài, làm mất khả năng mở ngoại tuyến. Biểu đồ hiện tại đã đủ nhanh |
+| Biểu đồ vành khuyên cho nguyên nhân | Khó so các phần gần bằng nhau; cột chồng theo tuần còn cho thấy thay đổi theo thời gian |
 | Bấm cột tháng để lọc cả trang | Biểu đồ sẽ chỉ còn một cột, mất phép so cùng kỳ. Menu lọc đã có tháng |
 | Lưu bộ lọc trong địa chỉ trang | Tiện khi chia sẻ, nhưng chưa có người dùng nào cần. Làm sau thử nghiệm với người trực |
 | Tự động thêm số phiên bản vào tệp JavaScript | Người mở trang ngay lúc đăng bản mới có thể gặp tệp cũ trong vài phút; tải lại là hết |

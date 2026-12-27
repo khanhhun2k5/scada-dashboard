@@ -95,3 +95,16 @@ def test_home_headline_names_urgent_motors_hidden_by_filter():
     assert normal == "Không có động cơ khẩn cấp trong bộ lọc; ngoài bộ lọc còn DC-15 khẩn cấp"
     assert empty.endswith("ngoài bộ lọc còn DC-15 khẩn cấp")
     assert "ngoài bộ lọc" not in urgent
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="cần Node.js")
+def test_table_cells_sort_by_meaning_not_by_text():
+    script = """
+        const { compareCells } = require(process.argv[1] + '/metrics.js'), sort = (list, dir) => [...list].sort((a, b) => compareCells(a, b, dir));
+        console.log(JSON.stringify([sort(['1.014', '59', '', '9,5', '-2'], 1), sort(['1.014', '', '59'], -1), sort(['02/01/2026', '30/11/2025', '15/12/2025'], 1),
+            sort(['Bình thường', 'Cao', 'Khẩn cấp', 'Theo dõi'], 1), sort(['DC-15', 'DC-02', 'DC-9'], 1)]));"""
+    done = subprocess.run(["node", "-e", script, WEB.as_posix()], capture_output=True, text=True, encoding="utf-8", check=True)
+    assert json.loads(done.stdout) == [
+        ["-2", "9,5", "59", "1.014", ""], ["1.014", "59", ""], ["30/11/2025", "15/12/2025", "02/01/2026"],
+        ["Khẩn cấp", "Cao", "Theo dõi", "Bình thường"], ["DC-02", "DC-9", "DC-15"],
+    ]

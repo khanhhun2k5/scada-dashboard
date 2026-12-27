@@ -18,6 +18,18 @@
     return (round(x, digits) < 0 ? "-" : "") + whole.replace(/\B(?=(\d{3})+$)/g, ".") + (part ? "," + part : "");
   }
 
+  /** So hai ô chữ của bảng: mức cảnh báo, ngày, số kiểu Việt Nam, rồi mới tới chữ cái. Ô trống luôn được xếp cuối, kể cả khi đảo chiều. */
+  function compareCells(a, b, dir = 1) {
+    const blank = (s) => s === "" || s === "–" || s === "chưa có";
+    if (blank(a) || blank(b)) return blank(a) - blank(b);
+    const value = (s) => {
+      const date = s.match(/^(\d\d)\/(\d\d)(?:\/(\d{4}))?$/), number = s.match(/^-?[\d.]+(,\d+)?(?=$|[ –%])/);
+      return LEVELS.indexOf(s) > 0 ? LEVELS.indexOf(s) : date ? +((date[3] || "") + date[2] + date[1]) : number ? +number[0].replace(/\./g, "").replace(",", ".") : null;
+    };
+    const x = value(a), y = value(b);
+    return dir * (x != null && y != null ? x - y : a.localeCompare(b, "vi", { numeric: true }));
+  }
+
   function create(data) {
     const start = Date.parse(data.first + "T00:00:00Z"), last = data.days - 1;
     const motors = data.motors, byCode = new Map(motors.map((m) => [m.code, m]));
@@ -223,6 +235,6 @@
     };
   }
 
-  root.Metrics = { create, fmt, round, sum, lower, LEVELS, BINS };
+  root.Metrics = { create, compareCells, fmt, round, sum, lower, LEVELS, BINS };
   if (typeof module !== "undefined") module.exports = root.Metrics;
 })(typeof window === "undefined" ? globalThis : window);

@@ -3,7 +3,8 @@
   "use strict";
   const { fmt } = root.Metrics;
   const LEVEL_COLOR = ["", "#B3261E", "#E09600", "#2370CD", "#9FB0C2"];
-  const CAUSE_COLOR = ["#8A94A0", "#7A4FB0", "#2370CD", "#A8327A", "#B06F2A"];
+  // Bốn màu nguyên nhân phân biệt được từng đôi, kể cả với người mù màu; không trùng màu của mức cảnh báo.
+  const CAUSE_COLOR = ["#8A94A0", "#6A3FB5", "#1A9BA8", "#A8327A", "#B06F2A"];
   const n = (x) => +x.toFixed(2);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -19,7 +20,7 @@
     const list = []; for (let v = 0; v <= max * 1.0001; v += size) list.push(v);
     return list;
   }
-  const grid = (values, y, x1, x2, digits = 0) => values.map((v) => line(x1, y(v), x2, y(v), "#E1E5EA", 'stroke-dasharray="1 4"') + text(x1 - 8, y(v) + 4, fmt(v, digits), 'text-anchor="end"')).join("");
+  const grid = (values, y, x1, x2, digits = 0) => values.map((v) => line(x1, y(v), x2, y(v), "#E9ECF0") + text(x1 - 8, y(v) + 4, fmt(v, digits), 'text-anchor="end"')).join("");
 
   /** Hình của từng mức: tam giác, thoi, tròn, để không chỉ dựa vào màu. */
   function levelMark(level, x, y, r, extra = "") {
@@ -175,11 +176,12 @@
     }).join("");
     return `<svg width="100%" height="100%" viewBox="0 0 480 280" fill="none" role="group" aria-label="Bản đồ nhà máy">${s}</svg>`;
   }
-  function closeUp({ M, all, m, plan }) {
-    const w = 120, h = 107, y = 280 - m.y, vx = Math.max(0, Math.min(480 - w, m.x - w / 2)), vy = Math.max(0, Math.min(280 - h, y - h / 2)), color = ["", "#B3261E", "#B87A00", "#2370CD", "#2370CD"][M.level(m)];
-    const near = all.filter((o) => o !== m && o.x > vx + 4 && o.x < vx + w - 4 && 280 - o.y > vy + 3 && 280 - o.y < vy + h - 6);
-    return `<svg width="100%" height="100%" viewBox="${vx} ${vy} ${w} ${h}" preserveAspectRatio="xMidYMid slice" fill="none" role="img" aria-label="Khu vực quanh ${m.code}">${plan}<polyline transform="matrix(1 0 0 -1 0 280)" points="${m.route}" stroke="#0B2E52" stroke-width="1.5" stroke-dasharray="3 1.6"/>`
-      + near.map((o) => `<circle cx="${o.x}" cy="${280 - o.y}" r="1.8" fill="#9FB0C2"/><text x="${o.x}" y="${280 - o.y + 6.4}" font-size="4.4" fill="#5B6673" text-anchor="middle">${o.code}</text>`).join("")
+  /** Vùng quanh máy. `ratio`: rộng chia cao của khung, để không nhãn nào bị cắt ở mép. */
+  function closeUp({ M, all, m, plan, ratio }) {
+    const w = Math.min(480, Math.max(120, 107 * ratio)), h = Math.min(280, w / ratio), y = 280 - m.y, vx = Math.max(0, Math.min(480 - w, m.x - w / 2)), vy = Math.max(0, Math.min(280 - h, y - h / 2)), color = ["", "#B3261E", "#B87A00", "#2370CD", "#2370CD"][M.level(m)];
+    const near = all.filter((o) => o !== m && o.x > vx + 2 && o.x < vx + w - 2 && 280 - o.y > vy + 2 && 280 - o.y < vy + h - 2);
+    return `<svg width="100%" height="100%" viewBox="${n(vx)} ${n(vy)} ${n(w)} ${n(h)}" fill="none" role="img" aria-label="Khu vực quanh ${m.code}">${plan}<polyline transform="matrix(1 0 0 -1 0 280)" points="${m.route}" stroke="#0B2E52" stroke-width="1.5" stroke-dasharray="3 1.6"/>`
+      + near.map((o) => `<circle cx="${o.x}" cy="${280 - o.y}" r="1.8" fill="#9FB0C2"/><text x="${n(Math.max(vx + 8, Math.min(vx + w - 8, o.x)))}" y="${280 - o.y + (280 - o.y < vy + h - 8 ? 6.4 : -3.4)}" font-size="4.4" fill="#5B6673" text-anchor="middle">${o.code}</text>`).join("")
       + `<circle cx="${m.x}" cy="${y}" r="5" fill="${color}" fill-opacity=".22"/><circle cx="${m.x}" cy="${y}" r="2.8" fill="${color}" stroke="#fff" stroke-width=".7"/><text x="${m.x}" y="${y + 11}" font-size="6" font-weight="700" fill="${color}" stroke="#fff" paint-order="stroke" text-anchor="middle">${m.code}</text></svg>`;
   }
 

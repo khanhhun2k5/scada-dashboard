@@ -13,7 +13,7 @@
   ];
   const noFilters = () => ({ year: null, months: new Set(), areas: new Set(), levels: new Set(), motor: "" });
   // focus: máy vừa được bấm trên bản đồ, bảng hoặc biểu đồ. week: kỳ 7 ngày đang mở xuống từng ngày.
-  const state = { page: PAGES[0], filters: noFilters(), focus: null, week: null, unknown: null, tables: new Set() };
+  const state = { page: PAGES[0], filters: noFilters(), focus: null, week: null, unknown: null, tables: new Set(), sorts: {} };
   let charts = [];
 
   /** Phạm vi hiện tại. `listed`: máy qua bộ lọc; `scope`: thêm lựa chọn bằng cách bấm; `m`: máy đang xem. */
@@ -24,9 +24,9 @@
   }
 
   /* ---- Khung thẻ và biểu đồ ---- */
-  function card(cls, title, { sub = "", legend = "", body, draw, table, after = "", back = "" }) {
+  function card(cls, title, { sub = "", legend = "", body, draw, table, after = "", back = "", at = 0 }) {
     const id = "p" + charts.length, key = `${state.page.id}-${cls}`, asTable = table && state.tables.has(key);
-    charts.push(asTable || !draw ? null : { id, draw });
+    charts.push(asTable || !draw ? null : { id, draw, at });
     const content = asTable ? dataTable(table()) : body || "";
     return `<section class="card ${cls}"><header><div><h2>${esc(title)}</h2>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}</div><div class="tools">${back}${table ? `<button class="tableview" type="button" data-table="${key}" aria-pressed="${!!asTable}">${asTable ? "Biểu đồ" : "Bảng số"}</button>` : ""}</div></header>${asTable ? "" : legend}<div class="plot ${asTable || body ? "scroll" : ""}" id="${id}">${content}</div>${after}</section>`;
   }
@@ -37,7 +37,28 @@
       if (!c) continue;
       const host = $(c.id), w = host.clientWidth, h = host.clientHeight;
       if (w > 60 && h > 60) host.innerHTML = c.draw(w, h);
+      if (c.at) host.scrollLeft = c.at * host.scrollWidth - w / 2; // điện thoại: bản đồ rộng hơn khung, cuộn tới máy đang xem
     }
+  }
+  /* Bấm tiêu đề cột để sắp xếp: tăng, giảm, rồi về thứ tự gốc. Lựa chọn được giữ khi vẽ lại trang. */
+  const sortKey = (table) => `${state.page.id}-${table.closest(".card").className}`;
+  function sortTables() {
+    for (const table of $("main").querySelectorAll("table.data")) {
+      const body = table.tBodies[0], rows = [...body.rows], chosen = state.sorts[sortKey(table)];
+      [...table.tHead.rows[0].cells].forEach((th, i) => {
+        const dir = chosen && chosen.col === i ? chosen.dir : 0;
+        th.innerHTML = `<button type="button" data-sort="${i}" title="Sắp xếp theo cột này">${th.innerHTML}<i aria-hidden="true">${dir ? (dir > 0 ? "▲" : "▼") : "↕"}</i></button>`;
+        if (dir) th.setAttribute("aria-sort", dir > 0 ? "ascending" : "descending");
+      });
+      if (chosen) body.append(...rows.sort((a, b) => window.Metrics.compareCells(a.cells[chosen.col].textContent, b.cells[chosen.col].textContent, chosen.dir)));
+    }
+  }
+  function toggleSort(button) {
+    const key = sortKey(button.closest("table")), col = +button.dataset.sort, old = state.sorts[key];
+    const dir = !old || old.col !== col ? 1 : old.dir > 0 ? -1 : 0;
+    if (dir) state.sorts[key] = { col, dir }; else delete state.sorts[key];
+    const card = `.${[...button.closest(".card").classList].join(".")}`;
+    render(); $("main").querySelector(`${card} [data-sort="${col}"]`).focus({ preventScroll: true });
   }
   const cards = (list) => `<div class="cards">${list.map((k) => `<section class="kpi">${icon(k.icon)}<h2>${esc(k.title)}</h2><b style="color:${k.color}">${esc(k.value)}</b>${k.change ? `<div><b style="color:${k.change.color}">${esc(k.change.text)}</b><span>${esc(k.note)}</span></div>` : ""}</section>`).join("")}</div>`;
   function headline(v, words, range) {
@@ -63,12 +84,14 @@
       return `<tr data-motor="${m.code}" class="${v.focus === m ? "on" : ""}">${cells.map((c) => `<td>${c}</td>`).join("")}<td class="${late ? "late" : ""}">${M.dueText(m)}</td></tr>`;
     };
     const attention = open.length ? `<table><thead><tr>${["Mức", "Động cơ", "Nguyên nhân", "Chạm giới hạn", "Lệnh sửa", "Hạn sửa"].map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${open.map(row).join("")}</tbody></table>` : nothing("Không có máy cần chú ý trong phạm vi đang xem");
+    let near = "";
+    if (v.m) { near = "p" + charts.length; charts.push({ id: near, draw: (w, h) => C.closeUp({ M, all: M.motors, m: v.m, plan: window.DATA.planDetail, ratio: w / h }) }); }
     const facts = (list) => `<dl class="facts">${list.map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join("")}</dl>`;
     return headline(v, M.homeHeadline(v.listed), rangeText(false)) + cards(M.homeCards(v.listed, v.m)) + `<div class="grid home">`
-      + card("map", "Bản đồ vị trí động cơ", { legend: levelLegend(), draw: () => C.siteMap({ M, motors: v.listed, m: v.m, plan: window.DATA.plan }),
+      + card("map", "Bản đồ vị trí động cơ", { legend: levelLegend(), at: v.m ? v.m.x / 480 : 0, after: `<p class="swipe">Vuốt ngang để xem cả nhà máy</p>`, draw: () => C.siteMap({ M, motors: v.listed, m: v.m, plan: window.DATA.plan }),
         table: () => [["Động cơ", "Mức", "Công trình", "Ô", "Từ xưởng (m)"], ...[...v.listed].sort(M.byRisk).map((m) => [`${m.code}: ${m.name}`, LEVELS[M.level(m)], m.building, m.grid, m.walk])] })
       + card("attention", "Máy cần chú ý", { body: attention, after: `<p class="warn">${esc(M.overloadNote(v.listed))}</p>` })
-      + `<section class="card route"><h2>${v.m ? `Tới ${v.m.code}: ${esc(v.m.name)}` : "Chưa chọn máy"}</h2><div>${v.m ? facts(M.location(v.m)) + `<div class="plot">${C.closeUp({ M, all: M.motors, m: v.m, plan: window.DATA.planDetail })}</div>` : ""}</div></section></div>`;
+      + `<section class="card route"><h2>${v.m ? `Tới ${v.m.code}: ${esc(v.m.name)}` : "Chưa chọn máy"}</h2><div>${v.m ? facts(M.location(v.m)) + `<div class="plot" id="${near}"></div>` : ""}</div></section></div>`;
   }
 
   /* ---- Trang 2 ---- */
@@ -89,7 +112,7 @@
     const byMonth = {}, byBin = BINS.map(() => 0);
     for (const x of v.scope) for (const [d, bin, minutes] of x.hot) if (v.inDates(d)) { const k = `${M.yearOf[d]}-${M.monthOf[d]}`; byMonth[k] = (byMonth[k] || 0) + minutes / 60; byBin[bin] += minutes / 60; }
     const years = [2025, 2026].filter((y) => !f.year || f.year === y), months = [...Array(12).keys()].map((i) => i + 1).filter((k) => !f.months.size || f.months.has(k));
-    const total = sum(byBin), none = "Không có giờ quá nhiệt trong phạm vi đang xem", color = { 2025: "#B8C4CF", 2026: "#2370CD" };
+    const total = sum(byBin), none = "Không có giờ quá nhiệt trong phạm vi đang xem", color = { 2025: "#8A94A0", 2026: "#2370CD" };
     const riskSub = v.scope.length && v.listed.length ? "Bấm một điểm để đổi máy" : "";
     return headline(v, M.trendHeadline(m), rangeText(true)) + cards(M.trendCards(v.scope, m)) + `<div class="grid trend">`
       + card("ga", `Nhiệt độ đỉnh${now ? " và dự báo 14 ngày" : ""}${m ? `, ${m.code}: ${m.name}` : ""}`, m && recent.length ? {
@@ -227,7 +250,7 @@
     $("nav").innerHTML = PAGES.map((p) => `<a href="#${p.id}" ${p === state.page ? 'aria-current="page"' : ""}>${icon(p.icon, "4fc3f7")}${p.nav}</a>`).join("");
     $("main").innerHTML = v.days.length ? state.page.render(v) : headline(v, "Không có ngày nào khớp bộ lọc; bấm Xóa bộ lọc", rangeText(true));
     $("pageno").textContent = `Trang ${PAGES.indexOf(state.page) + 1}/3`;
-    drawCharts();
+    drawCharts(); sortTables();
     if (again) { const el = $("main").querySelector(again); if (el) el.focus({ preventScroll: true }); }
   }
   function route() {
@@ -243,6 +266,7 @@
   }
   function act(e) {
     const hit = (s) => e.target.closest(s), t = hit("[data-table]"), week = hit("[data-week]"), motor = hit("[data-motor]");
+    if (hit("[data-sort]")) return toggleSort(hit("[data-sort]"));
     if (!(t || week || motor || hit("[data-unfocus],[data-back]"))) return showTip(e); // chạm trên điện thoại không có rê chuột
     if (t) { state.tables[state.tables.has(t.dataset.table) ? "delete" : "add"](t.dataset.table); render(); }
     else if (hit("[data-unfocus]")) { state.focus = null; if (location.hash.includes("/")) history.replaceState(history.state, "", "#" + state.page.id); render(); }
