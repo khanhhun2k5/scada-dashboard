@@ -72,20 +72,30 @@
       const { earliest, latest } = m.status[0];
       return earliest == null ? null : `${earliest} đến ${latest == null ? "hơn 14" : latest}`;
     }
+    const shortRange = (s) => s.replace(" đến ", "–").replace("hơn 14", "14+");
+    /** Ô "Chạm giới hạn" trong bảng: [ý chính, giải thích]. */
+    function reachWords(m) {
+      const { days, surging, cooled } = m.status[0], range = reachRange(m);
+      if (surging) return ["Đang tăng nhanh", "do quá tải"];
+      if (days === 0) return ["Đã chạm", ""];
+      if (range) return [`${shortRange(range)} ngày`, days == null ? "chưa rõ ngày" : `dễ nhất: ${days}`];
+      if (cooled) return ["Đã nguội", ""];
+      return suddenHeat(m) ? ["Khi quá tải", m.status[0].rising ? "" : "không nóng dần"] : ["Trên 14 ngày", ""];
+    }
     function reachText(m) {
       return m.status[0].days === 0 ? "Đã chạm hôm nay" : reachRange(m) ? reachRange(m) + " ngày" : suddenHeat(m) ? "Khi quá tải" : "Trên 14 ngày";
     }
     /** Số ngày tới lần đầu đường dự báo chạm giới hạn. */
     function reachDay(m) { const p = m.forecast.find((f) => f[0] > 0 && f[1] >= m.limit); return p ? p[0] : null; }
 
-    /** Mức tăng giảm trên thẻ. `badUp`: tăng là xấu. `relative`: tính theo phần trăm. `noise`: thay đổi nhỏ hơn coi như không đổi. */
+    /** Mức tăng giảm trên thẻ; màu đỏ chỉ dành cho con số nguy hiểm nên mức xấu đi có màu xanh đậm. `badUp`: tăng là xấu. `relative`: tính theo phần trăm. `noise`: thay đổi nhỏ hơn coi như không đổi. */
     function change(now, before, { digits = 0, unit = "", badUp = true, relative = false, noise = 0 } = {}) {
       if (now == null || before == null) return { text: "Chưa có", color: GRAY };
       let d = relative ? (before === 0 ? Math.sign(now) : round((now - before) / before, 2)) : round(round(now, digits) - round(before, digits), digits);
       if (Math.abs(d) < noise) d = 0;
       if (d === 0) return { text: "Không đổi", color: GRAY };
       const size = relative ? (before === 0 ? "từ 0" : fmt(Math.abs(d) * 100) + "%") : fmt(Math.abs(d), digits) + unit;
-      return { text: (d > 0 ? "▲ " : "▼ ") + size, color: d > 0 === badUp ? RED : GREEN };
+      return { text: (d > 0 ? "▲ " : "▼ ") + size, color: d > 0 === badUp ? NAVY : GREEN };
     }
 
     const filterMotors = (f) => motors.filter((m) => (!f.areas.size || f.areas.has(m.area)) && (!f.levels.size || f.levels.has(level(m))) && (!f.motor || m.code === f.motor));
@@ -95,7 +105,12 @@
     const codes = (list, most) => (list.length <= most ? list.map((m) => m.code).join(", ") : null);
     const EMPTY = "Không có động cơ khớp bộ lọc; bấm Xóa bộ lọc";
 
+    /** Kết luận cho các máy qua bộ lọc; máy khẩn cấp bị bộ lọc che vẫn được nêu tên. */
     function homeHeadline(list) {
+      const hidden = motors.filter((m) => level(m) === 1 && !list.includes(m));
+      return conclusion(list) + (hidden.length ? `; ngoài bộ lọc còn ${codes(hidden, 3) || hidden.length + " máy"} khẩn cấp` : "");
+    }
+    function conclusion(list) {
       if (!list.length) return EMPTY;
       const urgent = list.filter((m) => level(m) === 1), high = list.filter((m) => level(m) === 2);
       const waiting = [...urgent, ...high].filter((m) => step(m) === 0);
@@ -106,7 +121,7 @@
         const what = lower(action(late ? [late] : urgent));
         return (what.startsWith("giảm tải") ? `Xử lý ${who} ngay: ${what}` : `Dừng ${who} để ${what}`) + (late ? `, đã trễ ${-dueIn(late)} ngày` : "") + order;
       }
-      return high.length ? `Lên lịch xử lý ${high.length} động cơ${order}` : "Không có động cơ khẩn cấp; tiếp tục theo dõi";
+      return high.length ? `Lên lịch xử lý ${high.length} động cơ${order}` : list.length < motors.length ? "Không có động cơ khẩn cấp trong bộ lọc" : "Không có động cơ khẩn cấp; tiếp tục theo dõi";
     }
     function trendHeadline(m) {
       if (!m) return EMPTY;
@@ -131,7 +146,7 @@
       const now = list.filter((m) => level(m) === 1), before = list.filter((m) => m.status[1].level === 1);
       const added = now.filter((m) => !before.includes(m)), gone = before.filter((m) => !now.includes(m));
       const name = (l) => codes(l, 1) || l.length + " máy";
-      if (added.length) return { text: "+ " + name(added), color: RED, note: gone.length ? `− ${name(gone)}, 7 ngày qua` : WEEK };
+      if (added.length) return { text: "+ " + name(added), color: NAVY, note: gone.length ? `− ${name(gone)}, 7 ngày qua` : WEEK };
       return gone.length ? { text: "− " + name(gone), color: GREEN, note: WEEK } : { text: "Không đổi", color: GRAY, note: WEEK };
     }
     function homeCards(list, m) {
@@ -142,8 +157,8 @@
         { icon: "triangle-warning", title: "Động cơ khẩn cấp", value: fmt(urgent), color: urgent ? RED : NAVY, change: up, note: up.note },
         { icon: "temperature-high", title: "Giờ quá nhiệt, 7 ngày cuối", value: fmt(now), color: NAVY, change: change(now, hotHours(list, last - 13, last - 7), { relative: true }), note: WEEK },
         marginCard(m, `${m ? m.code : "Máy"} cách giới hạn (°C)`),
-        { icon: "list-check", title: "Máy chờ sửa", value: fmt(waiting.length), color: waiting.length ? RED : NAVY,
-          change: { text: late ? `${late} trễ hạn` : waiting.length ? "Chưa trễ" : "Đã xong", color: late ? RED : none.length ? GRAY : GREEN },
+        { icon: "list-check", title: "Máy chờ sửa", value: fmt(waiting.length), color: NAVY,
+          change: { text: late ? `${late} trễ hạn` : waiting.length ? "Chưa trễ" : "Không có việc", color: late ? NAVY : GRAY },
           note: none.length ? (codes(none, 1) ? `${codes(none, 1)} chưa có lệnh` : `${none.length} chưa có lệnh sửa`) : waiting.length ? "đều đã có lệnh sửa" : "không có máy chờ" },
       ];
     }
@@ -154,14 +169,14 @@
       const then = hotHours(list, yearAgo - 29, yearAgo);
       const peak = m && Math.max(...m.forecast.map((f) => f[1])), d = m && reachDay(m), range = m && reachRange(m), sudden = m && suddenHeat(m);
       return [
-        { icon: "heat", title: "Động cơ nóng dần", value: fmt(rising), color: rising ? RED : NAVY, change: change(rising, before, { unit: " máy" }), note: WEEK },
+        { icon: "heat", title: "Động cơ nóng dần", value: fmt(rising), color: NAVY, change: change(rising, before, { unit: " máy" }), note: WEEK },
         { icon: "chart-line-up", title: `Đỉnh dự báo 14 ngày${m ? ", " + m.code : ""} (°C)`, value: m ? fmt(peak) : "–", color: NAVY,
           change: m ? change(peak, m.forecast[0][1], { unit: " °C", noise: 4 }) : null, note: "so với ngày cuối" },
         { icon: "fire-flame-simple", title: "Giờ quá nhiệt, 30 ngày cuối", value: fmt(now), color: NAVY, change: change(now, then, { unit: " giờ" }), note: `cùng kỳ ${yearOf[last] - 1}: ${fmt(then)} giờ` },
-        { icon: "calendar-days", title: `${m ? m.code : "Máy"} chạm giới hạn sau (ngày)`, value: !m ? "–" : d != null ? String(d) : sudden ? "?" : "> 14",
-          color: d != null && m ? RED : sudden ? AMBER_TEXT : GREEN,
-          change: m ? { text: range ? range.replace(" đến ", "–").replace("hơn 14", "14+") : sudden ? "Do quá tải" : "Chưa thấy", color: d != null ? RED : sudden ? AMBER_TEXT : GREEN } : null,
-          note: range ? "khoảng có thể (ngày)" : sudden ? "không báo trước được" : "trong 14 ngày tới" },
+        { icon: "calendar-days", title: `${m ? m.code : "Máy"} chạm giới hạn sau (ngày)`, value: !m ? "–" : range ? shortRange(range) : d != null ? String(d) : sudden ? "?" : "> 14",
+          color: m && (range || d != null) ? RED : sudden ? AMBER_TEXT : GREEN,
+          change: m ? { text: range ? (d != null ? `Dễ nhất: ${d}` : "Chưa rõ ngày") : sudden ? "Do quá tải" : "Chưa thấy", color: range || d != null ? NAVY : sudden ? AMBER_TEXT : GREEN } : null,
+          note: range ? "sau số đo cuối" : sudden ? "không báo trước được" : "trong 14 ngày tới" },
       ];
     }
     function motorCards(m) {
@@ -200,7 +215,7 @@
 
     return {
       data, motors, byCode, last, date, dm, dmy, yearOf, monthOf, hotHours, level, margin, byRisk, causeHours, topCause, cause7, suddenHeat, step, dueIn, dueText,
-      decision, reachDay, reachText, filterMotors, inDates, filterDays, homeHeadline, trendHeadline, motorHeadline, homeCards, trendCards, motorCards, overloadNote, location, profile,
+      decision, reachDay, reachText, reachWords, filterMotors, inDates, filterDays, homeHeadline, trendHeadline, motorHeadline, homeCards, trendCards, motorCards, overloadNote, location, profile,
     };
   }
 

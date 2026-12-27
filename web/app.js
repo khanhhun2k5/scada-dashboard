@@ -43,7 +43,7 @@
   function headline(v, words, range) {
     const chip = v.focus ? `<button class="pill" type="button" data-unfocus>Bỏ chọn ${v.focus.code} ✕</button>` : "";
     const go = state.page.id !== "dong-co" && v.m ? `<a class="pill" href="#dong-co/${v.m.code}">Xem chi tiết ${v.m.code}</a>` : state.page.id === "dong-co" ? `<button class="pill" type="button" data-back>Quay lại</button>` : "";
-    return `<div class="headline">${icon("bulb")}<strong>${esc(words)}</strong><span>${esc(range)}</span>${chip}${go}</div>`;
+    return `<div class="headline">${icon("bulb")}<strong>${esc(words)}</strong><span>${esc(range + (v.focus && state.page.id === "xu-huong" ? ` | Chỉ ${v.focus.code}` : ""))}</span>${chip}${go}</div>`;
   }
   function rangeText(dates) {
     const f = state.filters, months = [...f.months].sort((a, b) => a - b).map((x) => "T" + x).join(", ");
@@ -52,17 +52,21 @@
   }
   const levelLegend = () => C.legend([1, 2, 3, 4].map((k) => [C.key(k), LEVELS[k]]));
 
-  /* ---- Trang 1 ---- */
+  /* ---- Trang 1: câu kết luận và chỉ số luôn theo bộ lọc; bấm một máy chỉ đổi thẻ cách giới hạn và thẻ chỉ đường. ---- */
   function homePage(v) {
     const open = v.listed.filter((m) => M.level(m) <= 3).sort(M.byRisk);
-    const rows = open.map((m) => `<tr data-motor="${m.code}" class="${v.focus === m ? "on" : ""}"><td>${C.levelIcon(M.level(m), LEVELS[M.level(m)])}</td><td><button class="rowlink" type="button">${m.code}: ${esc(m.name)}</button></td><td>${C.causeIcon(M.cause7(m), CAUSES[M.cause7(m)])}</td><td>${C.reach(m, M.suddenHeat(m))}</td><td>${C.steps(M.step(m), M.dueIn(m) < 0)}</td><td class="${M.dueIn(m) < 0 ? "late" : ""}">${M.dueText(m)}</td></tr>`).join("");
-    const attention = open.length ? `<table><thead><tr>${["Mức", "Động cơ", "Lỗi", "Chạm (ngày)", "Lệnh sửa", "Hạn sửa"].map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>` : nothing("Không có máy cần chú ý trong phạm vi đang xem");
-    const signs = C.legend([4, 1, 2, 3].map((k) => [C.causeIcon(k, ""), CAUSES[k]]).concat([['<svg viewBox="0 0 26 12" style="width:26px"><rect y="2" width="26" height="8" rx="4" fill="#EDA6A0"/><circle cx="10" cy="6" r="5" fill="#B3261E"/></svg>', "Khoảng có thể, ngày dễ nhất"], ['<svg viewBox="0 0 28 12" style="width:28px"><path d="M4 6H24" stroke="#2370CD"/><circle cx="4" cy="6" r="3.5" fill="#2370CD"/><circle cx="14" cy="6" r="3.5" fill="#2370CD"/><circle cx="24" cy="6" r="3.5" fill="#fff" stroke="#B8C1CB"/></svg>', "Báo, nhận, sửa"]]));
+    const row = (m) => {
+      const cause = M.cause7(m), [reach, why] = M.reachWords(m), late = M.dueIn(m) < 0;
+      const cells = [C.levelIcon(M.level(m), LEVELS[M.level(m)]), `<button class="rowlink" type="button">${m.code}: ${esc(m.name)}</button>`, cause == null ? "–" : esc(CAUSES[cause]),
+        esc(reach) + (why ? `<small>${esc(why)}</small>` : ""), ["Chưa có", "Đã báo", "Đã nhận", "Đang sửa"][M.step(m)]];
+      return `<tr data-motor="${m.code}" class="${v.focus === m ? "on" : ""}">${cells.map((c) => `<td>${c}</td>`).join("")}<td class="${late ? "late" : ""}">${M.dueText(m)}</td></tr>`;
+    };
+    const attention = open.length ? `<table><thead><tr>${["Mức", "Động cơ", "Nguyên nhân", "Chạm giới hạn", "Lệnh sửa", "Hạn sửa"].map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${open.map(row).join("")}</tbody></table>` : nothing("Không có máy cần chú ý trong phạm vi đang xem");
     const facts = (list) => `<dl class="facts">${list.map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join("")}</dl>`;
-    return headline(v, M.homeHeadline(v.scope), rangeText(false)) + cards(M.homeCards(v.scope, v.m)) + `<div class="grid home">`
+    return headline(v, M.homeHeadline(v.listed), rangeText(false)) + cards(M.homeCards(v.listed, v.m)) + `<div class="grid home">`
       + card("map", "Bản đồ vị trí động cơ", { legend: levelLegend(), draw: () => C.siteMap({ M, motors: v.listed, m: v.m, plan: window.DATA.plan }),
         table: () => [["Động cơ", "Mức", "Công trình", "Ô", "Từ xưởng (m)"], ...[...v.listed].sort(M.byRisk).map((m) => [`${m.code}: ${m.name}`, LEVELS[M.level(m)], m.building, m.grid, m.walk])] })
-      + card("attention", "Máy cần chú ý", { body: attention, after: `<p class="warn">${esc(M.overloadNote(v.scope))}</p>${signs}` })
+      + card("attention", "Máy cần chú ý", { body: attention, after: `<p class="warn">${esc(M.overloadNote(v.listed))}</p>` })
       + `<section class="card route"><h2>${v.m ? `Tới ${v.m.code}: ${esc(v.m.name)}` : "Chưa chọn máy"}</h2><div>${v.m ? facts(M.location(v.m)) + `<div class="plot">${C.closeUp({ M, all: M.motors, m: v.m, plan: window.DATA.planDetail })}</div>` : ""}</div></section></div>`;
   }
 

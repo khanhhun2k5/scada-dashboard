@@ -3,7 +3,7 @@
   "use strict";
   const { fmt } = root.Metrics;
   const LEVEL_COLOR = ["", "#B3261E", "#E09600", "#2370CD", "#9FB0C2"];
-  const CAUSE_COLOR = ["#8A94A0", "#7A4FB0", "#2370CD", "#A8327A", "#12A594"];
+  const CAUSE_COLOR = ["#8A94A0", "#7A4FB0", "#2370CD", "#A8327A", "#B06F2A"];
   const n = (x) => +x.toFixed(2);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -175,33 +175,8 @@
       + `<circle cx="${m.x}" cy="${y}" r="5" fill="${color}" fill-opacity=".22"/><circle cx="${m.x}" cy="${y}" r="2.8" fill="${color}" stroke="#fff" stroke-width=".7"/><text x="${m.x}" y="${y + 11}" font-size="6" font-weight="700" fill="${color}" stroke="#fff" paint-order="stroke" text-anchor="middle">${m.code}</text></svg>`;
   }
 
-  // Biểu tượng nguyên nhân, cùng hình với bản Power BI.
-  const G = "#5B6673", CAUSE_SHAPE = [
-    `<text x="12" y="18" font-size="17" fill="${G}" text-anchor="middle">?</text>`,
-    `<path d="M4 20H20L17.5 9H6.5ZM12 9V6" fill="none" stroke="${G}" stroke-width="2"/><circle cx="12" cy="5" r="2.2" fill="none" stroke="${G}" stroke-width="2"/>`,
-    `<path d="M2 12C5 2 8 2 11.5 12S18 22 22 12" fill="none" stroke="${G}" stroke-width="2.4"/><path d="M2 12H22" stroke="${G}" stroke-width="1.2"/>`,
-    `<circle cx="12" cy="12" r="9.5" fill="none" stroke="${G}" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="${G}" stroke-width="2"/><g fill="${G}"><circle cx="12" cy="5.2" r="1.5"/><circle cx="12" cy="18.8" r="1.5"/><circle cx="5.2" cy="12" r="1.5"/><circle cx="18.8" cy="12" r="1.5"/></g>`,
-    `<path fill="${G}" d="M12 12C8 8 9 2 13 2 16 3 15 8 12 12ZM12 12C16 8 22 9 22 13 21 16 16 15 12 12ZM12 12C16 16 15 22 11 22 8 21 9 16 12 12ZM12 12C8 16 2 15 2 11 3 8 8 9 12 12Z"/>`,
-  ];
   const small = (w, body, label) => `<svg width="${w}" height="24" viewBox="0 0 ${w} 24" role="img" aria-label="${esc(label)}">${body}</svg>`;
-  const causeIcon = (cause, name) => (cause == null ? "–" : small(24, CAUSE_SHAPE[cause], name));
   const levelIcon = (level, name) => small(24, levelMark(level, 12, 12, 9) + (level < 3 ? '<path d="M12 7.5V13M12 15V17" stroke="#fff" stroke-width="2"/>' : '<circle cx="12" cy="12" r="6.5" fill="#fff"/><circle cx="12" cy="12" r="3.4" fill="#2370CD"/>'), name);
-  function steps(step, late) {
-    const on = late ? "#B3261E" : "#2370CD", off = "#B8C1CB", names = ["chưa có lệnh", "đã báo", "đã nhận", "đang sửa"];
-    return small(80, `<path d="M8 12H70" stroke="${off}" stroke-width="2"/>${step >= 2 ? `<path d="M8 12H${step >= 3 ? 70 : 39}" stroke="${on}" stroke-width="2"/>` : ""}` + [8, 39, 70].map((x, i) => `<circle cx="${x}" cy="12" r="5.5" stroke-width="2" stroke="${step > i ? on : off}" fill="${step > i ? on : "#fff"}"/>`).join(""), names[step]);
-  }
-  function reach(m, sudden) {
-    const { days, earliest, latest, surging, cooled } = m.status[0], bolt = '<path d="M10 2L3 13.5H8.5L7.5 22 16 9.5H10Z" fill="#7A4FB0"/>';
-    const words = (icon, s, x = 21) => small(108, icon + text(x, 17, s, 'class="value"'), s);
-    if (surging) return words(bolt, "Đang tăng");
-    if (days === 0) return words("", "Đã chạm", 3);
-    if (earliest != null) {
-      const near = days != null && days <= 3, x = (d) => 4 + d * 6;
-      return small(108, `<rect x="4" y="10" width="84" height="4" rx="2" fill="#E6EAEF"/><rect x="${x(earliest)}" y="8" width="${Math.max((latest ?? 14) - earliest, 1) * 6}" height="8" rx="4" fill="${near ? "#EDA6A0" : "#F3CE8A"}"/>${days == null ? "" : `<circle cx="${x(days)}" cy="12" r="5" fill="${near ? "#B3261E" : "#C98500"}"/>${text(94, 17, String(days), 'class="value"')}`}`, `Từ ${earliest} đến ${latest ?? "hơn 14"} ngày${days == null ? "" : `, dễ nhất ${days} ngày`}`);
-    }
-    if (cooled) return words(`<path d="M9 4V20M2 8L16 16M16 8L2 16" stroke="${G}" stroke-width="1.8"/>`, "Đã nguội");
-    return sudden ? words(bolt, "Khi quá tải") : words("", "–", 3);
-  }
 
-  root.Charts = { LEVEL_COLOR, CAUSE_COLOR, esc, dot, key, legend, columns, temperature, risk, signs, load, cooling, siteMap, closeUp, causeIcon, levelIcon, steps, reach };
+  root.Charts = { LEVEL_COLOR, CAUSE_COLOR, esc, dot, key, legend, columns, temperature, risk, signs, load, cooling, siteMap, closeUp, levelIcon };
 })(window);

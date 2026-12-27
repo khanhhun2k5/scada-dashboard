@@ -1,4 +1,4 @@
-"""Bản web: dữ liệu xuất ra khớp kho, và các độ đo khớp bản Power BI."""
+"""Bản web: dữ liệu xuất ra khớp kho, và các độ đo cho kết luận đúng."""
 import json
 import shutil
 import subprocess
@@ -35,8 +35,8 @@ def test_web_totals_match_warehouse(web, warehouse):
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="cần Node.js")
-def test_published_metrics_match_power_bi():
-    """Giá trị chuẩn đọc từ ba ảnh chụp bản Power BI trong docs/images."""
+def test_published_metrics():
+    """Giá trị chuẩn đọc từ bản Power BI, trừ thẻ "chạm giới hạn sau" của bản web nêu khoảng ngày trước."""
     script = """
         global.window = {}; require(process.argv[1] + '/data.js'); const data = window.DATA; delete global.window;
         const M = require(process.argv[1] + '/metrics.js').create(data), all = M.motors, m = [...all].sort(M.byRisk)[0];
@@ -50,7 +50,20 @@ def test_published_metrics_match_power_bi():
         "Mức khẩn cấp. Dừng máy: vệ sinh đường gió và quạt, hạn 28/11 (trễ 2 ngày)",
         [
             [["1", "+ DC-15"], ["233", "▲ 63%"], ["0,5", "▼ 7,5 °C"], ["2", "1 trễ hạn"]],
-            [["2", "Không đổi"], ["166", "▲ 14 °C"], ["493", "▲ 434 giờ"], ["3", "1–14+"]],
+            [["2", "Không đổi"], ["166", "▲ 14 °C"], ["493", "▲ 434 giờ"], ["1–14+", "Dễ nhất: 3"]],
             [["154,5", "▲ 7,5 °C"], ["0,5", "▼ 7,5 °C"], ["1,5", "▲ 6%"], ["122", "▲ 22 giờ"]],
         ],
     ]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="cần Node.js")
+def test_home_headline_names_urgent_motors_hidden_by_filter():
+    script = """
+        global.window = {}; require(process.argv[1] + '/data.js'); const data = window.DATA; delete global.window;
+        const M = require(process.argv[1] + '/metrics.js').create(data), pick = (code) => M.homeHeadline(M.motors.filter((m) => m.code === code));
+        console.log(JSON.stringify([pick('DC-06'), pick('không có'), pick('DC-15')]));"""
+    done = subprocess.run(["node", "-e", script, WEB.as_posix()], capture_output=True, text=True, encoding="utf-8", check=True)
+    normal, empty, urgent = json.loads(done.stdout)
+    assert normal == "Không có động cơ khẩn cấp trong bộ lọc; ngoài bộ lọc còn DC-15 khẩn cấp"
+    assert empty.endswith("ngoài bộ lọc còn DC-15 khẩn cấp")
+    assert "ngoài bộ lọc" not in urgent
