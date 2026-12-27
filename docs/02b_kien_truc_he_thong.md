@@ -29,7 +29,7 @@ Hệ thống nạp theo lô, một chiều: nguồn, vùng đệm, kho dữ li�
 | Kho | `dw` | Lược đồ sao, quy tắc nghiệp vụ | Đọc thẳng từ nguồn |
 | Giám sát | `etl` | Nhật ký lô, lỗi dữ liệu, kết quả kiểm tra | Chứa dữ liệu nghiệp vụ |
 | Phân phối | `data/warehouse/powerbi` | Tệp Parquet cho BI | Chứa phép tính riêng |
-| Trình bày | `dashboard/*.pbix` | Độ đo DAX, biểu đồ | Làm sạch dữ liệu |
+| Trình bày | `dashboard/*.pbix`; `index.html` và `web/` | Độ đo (DAX hoặc JavaScript), biểu đồ | Làm sạch dữ liệu |
 
 ## 3. Tổ chức mã nguồn
 
@@ -38,6 +38,7 @@ src/motor_dw/
   config.py          Đường dẫn, cấp cách điện, tham số
   simulation/        Bộ sinh dữ liệu nguồn; site_plan.py giữ mặt bằng và chỗ lắp giả định
   site_map.py        Vẽ mặt bằng thành SVG cho bản đồ
+  web_export.py      Gộp Parquet thành web/data.js cho bản web
   etl/pipeline.py    Điều phối và chạy SQL
   olap.py            Đọc truy vấn OLAP có tên
 sql/oltp/            Lược đồ nguồn CMMS

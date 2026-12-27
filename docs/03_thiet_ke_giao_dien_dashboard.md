@@ -5,7 +5,7 @@ lang: vi
 
 ## Tóm tắt
 
-Dashboard có ba trang, theo đúng thứ tự ra quyết định: **máy nào cần xử lý ngay**, **tình hình sắp tới ra sao**, **chi tiết của một máy**. Bộ lọc nằm trong menu bên trái, bấm để mở rộng hoặc thu gọn. Mỗi trang mở đầu bằng một câu kết luận tự cập nhật theo bộ lọc. Tệp: `dashboard/CanhBaoNhietDoDongCo_v4.pbix`.
+Dashboard có ba trang, theo đúng thứ tự ra quyết định: **máy nào cần xử lý ngay**, **tình hình sắp tới ra sao**, **chi tiết của một máy**. Bộ lọc nằm trong menu bên trái, bấm để mở rộng hoặc thu gọn. Mỗi trang mở đầu bằng một câu kết luận tự cập nhật theo bộ lọc. Có hai bản cùng nội dung: Power BI (`dashboard/dashboard.pbix`) và web (<https://khanhhun2k5.github.io/scada-dashboard/>). Các phần dưới mô tả bản Power BI; phần 8 nêu điểm khác của bản web.
 
 ## 1. Câu chuyện dữ liệu
 
@@ -15,7 +15,7 @@ Câu chuyện dữ liệu gồm dữ liệu, hình ảnh và lời dẫn [1, tr.
 
 | Phần | Nội dung | Bằng chứng | Trang |
 |---|---|---|---|
-| Mở đầu | Hai máy đang nguy hiểm | Trong 7 ngày cuối, DC-15 chỉ còn cách giới hạn 1 °C; DC-22 còn cách 9 °C | Điều hành |
+| Mở đầu | Hai máy đang nguy hiểm | Trong 7 ngày cuối, DC-15 chỉ còn cách giới hạn 0,5 °C; DC-22 còn cách 9 °C | Điều hành |
 | Diễn biến | Quá nhiệt đang tăng nhanh | 233 giờ trong 7 ngày cuối, tăng 63% so với 7 ngày trước; 223 giờ do tắc làm mát | Điều hành; Xu hướng, mùa vụ và dự báo |
 | Trở ngại | Hệ thống cũ che mất tín hiệu | 7 ngày cuối chỉ 3% cảnh báo cũ là đúng | Số liệu trong kho |
 | Sắp tới | Để yên thì nóng thêm | Sau 14 ngày: DC-15 tới 166 °C, DC-22 tới 165 °C, giới hạn là 155 °C | Xu hướng, mùa vụ và dự báo |
@@ -78,7 +78,7 @@ Ba trang nằm trong mức khuyến nghị 3–4 màn hình [1, tr. 11].
 | 4 thẻ chỉ số | Số lớn kèm mũi tên | Có bao nhiêu máy khẩn cấp, tình hình tốt lên hay xấu đi? |
 | Bản đồ vị trí động cơ | Mặt bằng nhà máy, mỗi máy một điểm | Máy cần sửa nằm ở đâu, đi đường nào tới? |
 | Máy cần chú ý | Bảng có biểu tượng | Lỗi gì, bao lâu nữa chạm giới hạn, lệnh sửa tới đâu? |
-| Tới máy đang chọn | Thẻ vị trí kèm hình phóng to | Tầng nào, ô nào, cắt điện ở tủ nào, đi mất bao lâu? |
+| Tới máy đang chọn | Thẻ vị trí kèm hình phóng to | Tầng nào, ô nào, cắt điện ở tủ nào, ai phụ trách, dừng máy bao lâu? |
 
 **Bản đồ.** Nhà máy giả định rộng 480 × 280 m, chia ô 40 m: cột A đến L, hàng 1 đến 7. Tọa độ tính bằng mét từ góc tây nam. Tên công trình, tọa độ, GPS và đường đi đều là **giả định**, không phải một nhà máy có thật.
 
@@ -88,6 +88,8 @@ Ba trang nằm trong mức khuyến nghị 3–4 màn hình [1, tr. 11].
 - **Đường nét đứt** đi từ xưởng cơ điện, theo đường nội bộ, tới máy đang chọn. Khi chưa chọn, đó là máy nguy hiểm nhất.
 - Khi lọc còn từ 14 máy bình thường trở xuống, ví dụ một khu vực, mã của chúng cũng hiện ra.
 - Quãng đường đo trên mặt đất, chưa tính cầu thang; thời gian tính theo 75 m mỗi phút.
+
+**Quá tải đột ngột.** Dòng chữ vàng dưới bảng liệt kê máy đã chạm giới hạn vì quá tải trong 90 ngày. Dự báo theo ngày không thấy trước loại lỗi này (tài liệu 04, câu 22).
 
 Mức cảnh báo quyết định việc phải làm:
 
@@ -107,10 +109,10 @@ Mức cảnh báo quyết định việc phải làm:
 | Nhiệt độ đỉnh và dự báo 14 ngày | Máy đang đi về đâu, khi nào chạm giới hạn? |
 | Giờ quá nhiệt theo tuần và nguyên nhân | Quá nhiệt tăng hay giảm, do đâu? |
 | Mùa vụ theo tháng, so cùng kỳ | Tháng này cao do mùa hay do máy? |
-| Máy hay nóng vào giờ nào | Nên kiểm tra máy vào lúc nào? |
+| Khung giờ quá nhiệt | Nên kiểm tra máy vào lúc nào? |
 | Vị trí rủi ro của 40 động cơ | Máy nào vừa sát giới hạn vừa tắc làm mát? |
 
-- **Một biểu đồ cho cả ba phần.** Đường nhạt là số đo thực tế, đường đậm là xu hướng, nét đứt là dự báo. Vạch "Hôm nay" và nền tô màu tách phần đã xảy ra khỏi phần dự báo. Dải mờ là khoảng 80%.
+- **Một biểu đồ cho cả ba phần.** Đường nhạt là số đo thực tế, đường đậm là xu hướng, nét đứt là dự báo. Vạch "Số đo cuối" và nền tô màu tách phần đã xảy ra khỏi phần dự báo. Dải mờ là khoảng 80%.
 - **Vì sao 14 ngày.** Với máy đang nóng dần, sai số chạm 10 °C ở ngày 14, bằng khoảng cách từ mức nguy hiểm tới giới hạn cách điện.
 - **Mùa vụ.** Quá nhiệt cao từ tháng 5 đến tháng 11 và thấp từ tháng 12 đến tháng 4. Khung 12-20h chiếm 51% giờ quá nhiệt. Các thứ trong tuần gần như nhau. Riêng tháng 10 và 11 năm 2026 cao hơn nhiều so với cùng kỳ, nên mùa vụ không giải thích được đợt tăng này.
 - **Chọn một điểm** ở biểu đồ vị trí rủi ro để đổi động cơ trong biểu đồ dự báo.
@@ -150,7 +152,7 @@ Trang này là đích của drill-through. Khi chưa chọn máy, trang hiện m
 - Xanh lá chỉ dùng cho mũi tên tốt lên, theo gợi ý ở [1, tr. 20]. Đỏ và xanh lá dễ lẫn với người mù màu [1, tr. 14], nên hướng mũi tên và con số luôn đi kèm; không biểu đồ nào dùng hai màu này cạnh nhau.
 - Một phông chữ Segoe UI: 15 điểm cho tên trang, 12 cho câu nhận xét, 34 cho số lớn, 17 cho mức tăng giảm, 13 cho tên biểu đồ, 8,5–11 cho bảng, nhãn và dòng phụ.
 - Biểu tượng nét mảnh, cùng một bộ: UIcons của Flaticon, kiểu thin rounded. Biểu tượng luôn đi cùng chữ, trừ nút mở menu và nút xóa lọc có chú thích khi rê chuột.
-- Số viết kiểu Việt Nam: 4.549 và 1,2. Giờ, nhiệt độ và phần trăm làm tròn đến số nguyên; chỉ số nhiệt trở và giờ của từng đợt giữ một chữ số thập phân.
+- Số viết kiểu Việt Nam: 4.549 và 1,2. Giờ và phần trăm làm tròn đến số nguyên. Nhiệt độ đỉnh đo được, khoảng cách tới giới hạn, chỉ số nhiệt trở và giờ của từng đợt giữ một chữ số thập phân; nhiệt độ dự báo làm tròn đến số nguyên.
 
 ## 6. Đối chiếu nguyên tắc vẽ biểu đồ
 
@@ -183,7 +185,22 @@ Trang này là đích của drill-through. Khi chưa chọn máy, trang hiện m
 - Trong Power BI Desktop phải giữ **Ctrl** khi bấm nút; trên bản đã xuất bản thì bấm bình thường.
 - Các chỉ số 7, 14 và 30 ngày cuối luôn tính từ ngày cuối của dữ liệu, không đổi theo bộ lọc năm và tháng.
 
-## 8. Trước và sau
+## 8. Bản web
+
+![Trang Điều hành cảnh báo nhiệt độ trên bản web](images/web_trang_chu.png)
+
+Bản web tính lại các chỉ số từ cùng số liệu trong kho, theo đúng công thức DAX. Một kiểm thử tự động so 12 thẻ chỉ số và ba câu kết luận với ảnh chụp bản Power BI.
+
+| Điểm khác | Bản Power BI | Bản web |
+|---|---|---|
+| Cách mở | Cần Power BI Desktop | Trình duyệt bất kỳ, gửi được liên kết tới từng máy |
+| Điện thoại | Chưa có bố cục | Các thẻ tự xếp thành một cột |
+| Xem số liệu của biểu đồ | Rê chuột | Rê chuột, hoặc bấm **Bảng số** |
+| Bấm nút | Giữ Ctrl trong bản Desktop | Bấm bình thường; dùng được bàn phím |
+| Màu "Mòn ổ bi" | Hồng `#D65CA8` | Tím đỏ `#A8327A`, vì người mù màu đỏ-xanh khó phân biệt màu hồng với màu "Tắc làm mát" (ΔE 2,2; màu mới đạt 12,6) |
+| Khu vực của máy đã điều chuyển (DC-33) | Theo thời điểm đo | Luôn theo khu vực hiện tại |
+
+## 9. Trước và sau
 
 | | Dashboard cũ | Dashboard mới |
 |---|---|---|
@@ -195,7 +212,7 @@ Trang này là đích của drill-through. Khi chưa chọn máy, trang hiện m
 | Nhìn về phía trước | Không có | Dự báo 14 ngày, kèm khoảng 80% |
 | Vị trí máy | Không có | Bản đồ, đường đi và tủ cắt điện |
 
-## 9. Kế hoạch thử với người dùng
+## 10. Kế hoạch thử với người dùng
 
 Mời 5 người trực, mỗi người 10 phút, dùng cả hai bản theo thứ tự xáo trộn:
 

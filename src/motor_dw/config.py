@@ -37,6 +37,10 @@ class ProjectPaths:
         return self.root / "dashboard" / "ban_do_nha_may.svg"
 
     @property
+    def web_data(self) -> Path:
+        return self.root / "web" / "data.js"
+
+    @property
     def sql(self) -> Path:
         return self.root / "sql"
 

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Dashboard cảnh báo nhiệt độ động cơ</title>
+<meta name="description" content="Máy nào cần xử lý ngay, tình hình sắp tới và chi tiết từng động cơ của một nhà máy xi măng giả định. Dữ liệu mô phỏng.">
+<link rel="icon" href="web/icons/temperature-high-2370cd.svg" type="image/svg+xml">
+<link rel="stylesheet" href="web/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Tới nội dung chính</a>
+<header class="top">
+  <a class="logo" href="#trang-chu" aria-label="Về trang chủ"><img src="web/icons/temperature-high-ffffff.svg" alt=""></a>
+  <div class="name"><h1 id="title"></h1><p id="source"></p></div>
+  <nav id="nav" aria-label="Các trang"></nav>
+</header>
+<aside class="rail">
+  <button id="open" type="button" aria-expanded="false" aria-controls="filters" title="Mở bộ lọc"><img src="web/icons/bars-filter-0d2f52.svg" alt=""><span>Bộ lọc</span></button>
+  <button id="clear" type="button" title="Xóa mọi bộ lọc"><img src="web/icons/filter-slash-0d2f52.svg" alt=""><span>Xóa lọc</span></button>
+</aside>
+<form id="filters" class="filters" aria-label="Bộ lọc" hidden></form>
+<main id="main" tabindex="-1"></main>
+<footer><span id="credit"></span><span id="pageno"></span></footer>
+<div id="tip" role="tooltip" hidden></div>
+<noscript><p class="noscript">Trang cần JavaScript để vẽ biểu đồ. Ảnh chụp ba trang nằm trong thư mục docs/images.</p></noscript>
+<script src="web/data.js"></script>
+<script src="web/metrics.js"></script>
+<script src="web/charts.js"></script>
+<script src="web/app.js"></script>
+</body>
+</html>
