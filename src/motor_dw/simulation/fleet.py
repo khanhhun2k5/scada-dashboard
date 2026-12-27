@@ -1,4 +1,3 @@
-"""Danh mục 40 động cơ của nhà máy xi măng giả định."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -39,8 +38,6 @@ class Motor:
 
 @dataclass(frozen=True)
 class SpecChange:
-    """Thay đổi thông số giữa kỳ; là nguồn của SCD loại 2."""
-
     motor_code: str
     effective_from: date
     insulation_class: str
@@ -58,11 +55,6 @@ AREAS = (
 
 @dataclass(frozen=True)
 class EquipmentSpec:
-    """Thông số điển hình của một loại thiết bị. Công suất là GIẢ ĐỊNH cho dây chuyền cỡ 5.000 tấn clinker/ngày.
-
-    Nhóm quan trọng: A dừng cả dây chuyền, B dừng một công đoạn, C có máy thay thế.
-    """
-
     power_kw: int
     criticality: str
     load_sd: float
@@ -99,7 +91,6 @@ _EQUIPMENT = {
     3: ["Máy đóng bao", "Băng tải bao", "Quạt lọc bụi", "Vít tải", "Máy xếp bao"],
     4: ["Máy nén khí", "Bơm nước làm mát", "Bơm tuần hoàn", "Quạt tháp giải nhiệt"],
 }
-# Cấp cách điện theo từng khu; khu nóng dùng nhiều cấp H hơn.
 _CLASSES = {
     1: "FFFFBFHFFBFF",
     2: "HFFHFHFFHF",
@@ -125,7 +116,6 @@ def build_fleet(rng: np.random.Generator) -> list[Motor]:
                     manufacturer=str(rng.choice(["ABB", "Siemens", "WEG", "Hem"], p=[0.3, 0.3, 0.2, 0.2])),
                     power_kw=spec.power_kw,
                     rated_voltage_v=voltage,
-                    # I = P / (√3 * U * cosφ * η)
                     rated_current_a=round(spec.power_kw * 1000 / (3**0.5 * voltage * 0.87 * 0.95), 1),
                     rated_speed_rpm=int(rng.choice([985, 1480, 1485])),
                     insulation_class=insulation,
@@ -133,7 +123,6 @@ def build_fleet(rng: np.random.Generator) -> list[Motor]:
                     install_date=date(2010, 1, 1) + timedelta(days=int(rng.integers(0, 5000))),
                     base_load=float(rng.uniform(0.66, 0.86)),
                     load_sd=spec.load_sd,
-                    # Máy càng lớn càng nóng chậm: khoảng 30 phút với 11 kW, 140 phút với 3.200 kW.
                     thermal_tau_min=float(25 + 2 * spec.power_kw**0.5),
                 )
             )
@@ -147,7 +136,6 @@ SPEC_CHANGES = (
 
 
 def avoids_peak_tariff(motor: Motor) -> bool:
-    """Máy nghiền xi măng và máy cán nghỉ giờ cao điểm để giảm tiền điện."""
     return EQUIPMENT_SPECS[motor.equipment.rsplit(" ", 1)[0]].avoids_peak_tariff
 
 

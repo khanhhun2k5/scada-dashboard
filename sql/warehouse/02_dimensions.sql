@@ -1,4 +1,3 @@
--- Bảng chiều. Khóa thay thế là số nguyên; dim_motor theo SCD loại 2.
 CREATE OR REPLACE TABLE dw.dim_date AS
 SELECT CAST(strftime(d, '%Y%m%d') AS INTEGER) AS date_key, CAST(d AS DATE) AS full_date,
     CAST(date_trunc('week', d) AS DATE) AS week_start,
@@ -40,7 +39,6 @@ SELECT row_number() OVER (ORDER BY v.motor_code, v.valid_from)::INTEGER AS motor
     v.insulation_class, c.warning_c::INTEGER AS warning_c, c.critical_c::INTEGER AS critical_c, c.limit_c::INTEGER AS limit_c,
     v.valid_from, coalesce(v.next_from, TIMESTAMP '9999-12-31') AS valid_to, v.next_from IS NULL AS is_current,
     v.reason AS change_reason,
-    -- Vị trí thuộc về từng phiên bản: động cơ chuyển chỗ thì lịch sử vẫn ở chỗ cũ.
     p.position_code, p.building, p.floor_name, p.elevation_m, p.site_x_m, p.site_y_m, p.grid_ref,
     p.latitude, p.longitude, p.isolation_panel, p.walk_from_workshop_m::INTEGER AS walk_from_workshop_m, p.walk_route
 FROM versions v

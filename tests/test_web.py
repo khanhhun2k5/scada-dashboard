@@ -1,4 +1,3 @@
-"""Bản web: dữ liệu xuất ra khớp kho, và các độ đo cho kết luận đúng."""
 import json
 import shutil
 import subprocess
@@ -36,7 +35,6 @@ def test_web_totals_match_warehouse(web, warehouse):
 
 
 def test_web_hot_time_is_split_by_real_day(web):
-    """Đợt kéo qua đêm phải chia đúng ngày: cùng tổng với "hot" từng ngày và không máy nào nóng quá 24 giờ một ngày."""
     for motor in web["motors"]:
         by_day, by_cause = {}, {}
         for day, _, minutes in motor["hot"]:
@@ -48,7 +46,6 @@ def test_web_hot_time_is_split_by_real_day(web):
 
 
 def test_web_limits_follow_rewinding(web, warehouse):
-    """DC-02 được quấn lại từ cấp F lên cấp H, nên số đo cũ phải so với ngưỡng cũ."""
     limits = {m["code"]: m["limits"] for m in web["motors"]}
     changed = warehouse.execute("SELECT date_diff('day', (SELECT min(full_date) FROM dw.dim_date), valid_from::DATE) FROM dw.dim_motor WHERE motor_code = 'DC-02' AND is_current").fetchone()[0]
     assert limits["DC-02"] == [[0, 130, 145, 155], [changed, 155, 170, 180]]
@@ -64,7 +61,6 @@ def test_web_counts_days_at_serious_level(web, warehouse):
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="cần Node.js")
 def test_published_metrics():
-    """Giá trị chuẩn đọc từ bản Power BI, trừ thẻ "chạm giới hạn sau" của bản web nêu khoảng ngày trước."""
     script = """
         global.window = {}; require(process.argv[1] + '/data.js'); const data = window.DATA; delete global.window;
         const M = require(process.argv[1] + '/metrics.js').create(data), all = M.motors, m = [...all].sort(M.byRisk)[0];

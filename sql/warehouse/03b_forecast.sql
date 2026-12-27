@@ -1,7 +1,3 @@
--- Dự báo nhiệt độ đỉnh theo ngày cho từng động cơ. Biến phiên: forecast_days, backtest_days, trend_days, rising_index, rising_corr, min_trend_days.
--- Ý tưởng: tắc làm mát làm chỉ số nhiệt trở tăng đều theo ngày, nên kéo dài đường thẳng của chỉ số rồi đổi ra °C.
-
--- Ngày máy chạy dưới 12 giờ không có đỉnh: nhiệt độ lúc nghỉ không nói gì về tình trạng máy.
 CREATE OR REPLACE TABLE stg.motor_day AS
 SELECT m.motor_code, d.full_date, CASE WHEN sum(f.running_minutes) >= 720 THEN max(f.winding_max_c) END AS peak_c,
     sum(f.ambient_sum_c) / sum(f.ambient_readings) AS ambient_c,
@@ -9,7 +5,6 @@ SELECT m.motor_code, d.full_date, CASE WHEN sum(f.running_minutes) >= 720 THEN m
 FROM dw.fact_motor_hour f JOIN dw.dim_motor m USING (motor_key) JOIN dw.dim_date d USING (date_key)
 GROUP BY ALL;
 
--- Mỗi ngày trong quá khứ là một gốc dự báo: chỉ dùng trend_days ngày tính đến gốc, không nhìn trước.
 CREATE OR REPLACE TABLE stg.forecast_origin AS
 SELECT o.motor_code, o.full_date AS origin_date,
     regr_slope(h.cooling_index, date_diff('day', o.full_date, h.full_date)) AS index_slope,
@@ -34,8 +29,6 @@ SELECT o.motor_code, o.origin_date, h.horizon_day::INTEGER AS horizon_day, o.ori
     o.last_peak_c AS naive_c
 FROM stg.forecast_origin o CROSS JOIN range(1, getvariable('backtest_days') + 1) h(horizon_day);
 
--- Thử lại trên quá khứ, so với cách đoán đơn giản nhất: giữ nguyên nhiệt độ của ngày gốc. Bỏ các gốc có lệnh sửa chữa xen vào, vì dự báo trả lời câu hỏi "nếu không xử lý".
--- Thử xa hơn khoảng dự báo (backtest_days) để thấy từ ngày nào sai số không còn chấp nhận được.
 CREATE OR REPLACE TABLE dw.fact_forecast_error AS
 SELECT f.is_rising, f.horizon_day, count(f.forecast_c - a.peak_c)::INTEGER AS trials,
     avg(abs(f.forecast_c - a.peak_c)) AS mean_error_c, avg(abs(f.naive_c - a.peak_c)) AS naive_error_c,
@@ -47,9 +40,6 @@ WHERE NOT EXISTS (SELECT 1 FROM dw.fact_work_order w JOIN dw.dim_motor m USING (
       AND w.started_at::DATE BETWEEN f.origin_date - getvariable('trend_days')::INTEGER AND f.target_date)
 GROUP BY ALL;
 
--- Hạt: một động cơ trong một ngày. Ngày đã qua có trend_c, và peak_c nếu máy chạy đủ 12 giờ; ngày sắp tới có forecast_c và khoảng 80%.
--- Ngày cuối có cả hai: forecast_c bằng trend_c để đường dự báo nối liền đường xu hướng.
--- date_key của ngày sắp tới là ngày lập dự báo, để bộ lọc tháng giữ dự báo đi cùng tháng cuối.
 CREATE OR REPLACE TABLE dw.fact_motor_outlook AS
 WITH last_day AS (SELECT max(full_date) AS origin_date FROM stg.motor_day)
 SELECT m.motor_key, CAST(strftime(a.full_date, '%Y%m%d') AS INTEGER) AS date_key, a.full_date AS outlook_date,

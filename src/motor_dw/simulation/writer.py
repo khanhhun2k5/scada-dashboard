@@ -1,4 +1,3 @@
-"""Ghi dữ liệu nguồn ra đĩa: CSV nén gzip theo tháng và cơ sở dữ liệu SQLite."""
 from __future__ import annotations
 
 import sqlite3
@@ -90,7 +89,6 @@ def _with_id(name: str, table: pd.DataFrame) -> pd.DataFrame:
 
 
 def generate_sources(config: SimulationConfig, paths: ProjectPaths) -> dict[str, int]:
-    """Sinh toàn bộ dữ liệu nguồn, trả về số liệu tóm tắt."""
     rng = np.random.default_rng(config.seed)
     motors = build_fleet(rng)
     periods = [_generate_period(config, CURRENT_PLAN, motors, rng, None)]

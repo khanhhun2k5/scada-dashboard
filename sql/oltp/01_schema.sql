@@ -1,4 +1,3 @@
--- Hệ thống bảo trì CMMS và nhật ký cảnh báo cũ (SQLite), chuẩn hóa 3NF.
 CREATE TABLE area (
     area_id   INTEGER PRIMARY KEY,
     area_name TEXT NOT NULL UNIQUE
@@ -10,7 +9,6 @@ CREATE TABLE insulation_class (
     critical_c INTEGER NOT NULL,
     CHECK (warning_c < critical_c AND critical_c < limit_c)
 );
--- Chỗ lắp động cơ trên mặt bằng nhà máy. Tọa độ tính bằng mét từ góc tây nam hàng rào.
 CREATE TABLE mount_position (
     position_code        TEXT PRIMARY KEY,
     area_id              INTEGER NOT NULL REFERENCES area (area_id),

@@ -1,7 +1,3 @@
--- Ba bảng phục vụ trang chi tiết một động cơ. Biến phiên: recent_days.
-
--- Hạt: một dấu hiệu của một động cơ trong recent_days ngày cuối. Ngưỡng trùng với luật chẩn đoán trong 03_facts.sql.
--- Có giờ quá nhiệt thì tính trên các lần đo quá nhiệt, không có thì tính khi máy chạy.
 CREATE OR REPLACE TABLE dw.fact_motor_sign AS
 WITH recent AS (
     SELECT m.motor_code, f.* FROM dw.fact_reading f JOIN dw.dim_motor m USING (motor_key)
@@ -21,8 +17,6 @@ CROSS JOIN LATERAL (VALUES
 ) s(sign_order, sign_name, unit, value, threshold)
 WHERE s.value IS NOT NULL;
 
--- Hạt: một động cơ trong 4 giờ chạy liên tục. So recent_days ngày cuối với tháng đối chứng (từ 60 đến 31 ngày trước).
--- Dùng độ tăng nhiệt so với môi trường để thời tiết không làm lệch phép so sánh.
 CREATE OR REPLACE TABLE dw.fact_motor_load_point AS
 WITH last_day AS (SELECT max(full_date) AS d FROM dw.dim_date), labelled AS (
     SELECT m.motor_code, f.*, CASE WHEN f.reading_ts >= l.d - (getvariable('recent_days') - 1)::INTEGER THEN 'Bảy ngày cuối'
@@ -37,7 +31,6 @@ FROM (
     GROUP BY ALL HAVING bool_and(is_running) AND count(winding_c) > 0
 ) p JOIN dw.dim_motor m ON m.motor_code = p.motor_code AND m.is_current;
 
--- Hạt: một sự kiện trong đời một động cơ, gộp đợt quá nhiệt, cảnh báo sớm và lệnh bảo trì đã bắt đầu vào một dòng thời gian.
 CREATE OR REPLACE TABLE dw.fact_motor_event AS
 SELECT e.motor_key, e.start_date_key AS date_key, e.started_at AS event_at, 'Quá nhiệt' AS event_type,
     c.cause_name AS detail, e.hot_minutes / 60.0 AS hours, e.peak_c

@@ -1,4 +1,3 @@
-"""Đọc các truy vấn OLAP có tên trong sql/olap (đánh dấu bằng `-- name:`)."""
 from __future__ import annotations
 
 import re

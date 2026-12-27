@@ -1,13 +1,9 @@
--- Bảng sự kiện. Biến phiên: sample_minutes, episode_gap_minutes, baseline_days, steady_hours.
-
--- Chỉ số nhiệt trở chỉ có nghĩa khi máy đã chạy đủ lâu để nhiệt ổn định; lúc mới khởi động nó luôn thấp giả.
 CREATE OR REPLACE TABLE stg.reading_steady AS
 SELECT *, is_running AND load_pct >= 40
     AND bool_and(is_running) OVER w AND count(*) OVER w >= getvariable('steady_hours') * 60 / getvariable('sample_minutes') AS is_steady
 FROM stg.reading_clean
 WINDOW w AS (PARTITION BY motor_code ORDER BY reading_ts RANGE BETWEEN to_hours(getvariable('steady_hours')::INTEGER) PRECEDING AND CURRENT ROW);
 
--- Hệ số nền: độ tăng nhiệt chuẩn hóa theo tải trong những ngày đầu của mỗi động cơ.
 CREATE OR REPLACE TABLE stg.cooling_baseline AS
 SELECT motor_code, median((winding_c - ambient_c) / (0.25 + 0.75 * power(load_pct / 100, 2))) AS baseline_rise_c
 FROM stg.reading_steady
@@ -15,7 +11,6 @@ WHERE is_steady
   AND reading_ts < (SELECT min(reading_ts) FROM stg.reading_clean) + to_days(getvariable('baseline_days')::INTEGER)
 GROUP BY motor_code;
 
--- Hạt: một động cơ tại một thời điểm đo (10 phút).
 CREATE OR REPLACE TABLE dw.fact_reading AS
 SELECT m.motor_key, CAST(strftime(r.reading_ts, '%Y%m%d') AS INTEGER) AS date_key, hour(r.reading_ts)::INTEGER AS hour_key,
     CASE WHEN r.winding_c >= m.critical_c THEN 2 WHEN r.winding_c >= m.warning_c THEN 1 ELSE 0 END AS severity_key,
@@ -27,7 +22,6 @@ FROM stg.reading_steady r
 JOIN dw.dim_motor m ON m.motor_code = r.motor_code AND r.reading_ts >= m.valid_from AND r.reading_ts < m.valid_to
 JOIN stg.cooling_baseline b ON b.motor_code = r.motor_code;
 
--- Hạt: một động cơ trong một giờ (periodic snapshot). Lưu tổng và số đếm để trung bình vẫn đúng khi cuộn lên.
 CREATE OR REPLACE TABLE dw.fact_motor_hour AS
 SELECT motor_key, date_key, hour_key,
     count(winding_c)::INTEGER AS valid_readings,
@@ -43,7 +37,6 @@ SELECT motor_key, date_key, hour_key,
 FROM dw.fact_reading
 GROUP BY ALL;
 
--- Hạt: một đợt quá nhiệt (accumulating snapshot). Các lần vượt ngưỡng cách nhau <= gap được gộp.
 CREATE OR REPLACE TABLE dw.fact_overheat_episode AS
 WITH hot AS (
     SELECT f.*, m.motor_code,
@@ -65,7 +58,6 @@ WITH hot AS (
 )
 SELECT row_number() OVER (ORDER BY started_at, motor_code)::INTEGER AS episode_id, motor_key,
     CAST(strftime(started_at, '%Y%m%d') AS INTEGER) AS start_date_key, hour(started_at)::INTEGER AS start_hour_key, severity_key,
-    -- Luật chẩn đoán: dấu hiệu đặc hiệu xét trước, tắc làm mát là phần nhiệt trở tăng còn lại.
     CASE WHEN load_avg_pct >= 102 THEN 1 WHEN unbalance_avg_pct >= 2 THEN 2
          WHEN vibration_avg_mm_s >= 3.5 THEN 3 WHEN cooling_index_avg >= 1.15 THEN 4 ELSE 0 END AS cause_key,
     started_at, ended_at, ended_at > (SELECT max(reading_ts) FROM dw.fact_reading) AS is_open,
@@ -73,7 +65,6 @@ SELECT row_number() OVER (ORDER BY started_at, motor_code)::INTEGER AS episode_i
     load_avg_pct, unbalance_avg_pct, vibration_avg_mm_s, cooling_index_avg
 FROM episode;
 
--- Hạt: một cảnh báo của hệ thống cũ. is_actionable = có giao với một đợt quá nhiệt thật.
 CREATE OR REPLACE TABLE dw.fact_legacy_alert AS
 WITH alert AS (
     SELECT alert_id, motor_code, CAST(raised_at AS TIMESTAMP) AS raised_at, CAST(acknowledged_at AS TIMESTAMP) AS acknowledged_at,
@@ -89,8 +80,6 @@ SELECT a.alert_id::INTEGER AS alert_id, m.motor_key, CAST(strftime(a.raised_at, 
 FROM alert a
 JOIN dw.dim_motor m ON m.motor_code = a.motor_code AND a.raised_at >= m.valid_from AND a.raised_at < m.valid_to;
 
--- Hạt: một lệnh bảo trì (accumulating snapshot: mở, nhận, bắt đầu, hoàn thành). Bước chưa tới là NULL.
--- progress_step: 1 đã mở, 2 đã nhận, 3 đang sửa, 4 xong. Lệnh chưa bắt đầu được xếp vào ngày mở.
 CREATE OR REPLACE TABLE dw.fact_work_order AS
 SELECT w.work_order_id::INTEGER AS work_order_id, m.motor_key, CAST(strftime(coalesce(CAST(w.started_at AS TIMESTAMP), CAST(w.opened_at AS TIMESTAMP)), '%Y%m%d') AS INTEGER) AS date_key,
     coalesce(c.cause_key, 0) AS cause_key, w.order_type, w.description,

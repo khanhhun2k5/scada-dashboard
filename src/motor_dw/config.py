@@ -1,4 +1,3 @@
-"""Cấu hình dùng chung. Module này không phụ thuộc module nào khác trong gói."""
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
@@ -8,8 +7,6 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class ProjectPaths:
-    """Vị trí các vùng dữ liệu, suy ra từ thư mục gốc của dự án."""
-
     root: Path
 
     @property
@@ -47,12 +44,6 @@ class ProjectPaths:
 
 @dataclass(frozen=True)
 class InsulationClass:
-    """Cấp cách điện và ngưỡng vận hành (°C).
-
-    `limit_c` theo cấp chịu nhiệt IEC 60085. Hai ngưỡng cảnh báo là GIẢ ĐỊNH
-    của dự án: cảnh báo = giới hạn - 25, nguy hiểm = giới hạn - 10.
-    """
-
     code: str
     limit_c: int
     rated_rise_c: float
@@ -73,17 +64,10 @@ INSULATION_CLASSES: dict[str, InsulationClass] = {
 }
 
 LEGACY_THRESHOLD_C = 100.0
-"""Ngưỡng chung mà hệ thống giám sát cũ áp cho mọi động cơ."""
 
 
 @dataclass(frozen=True)
 class SimulationConfig:
-    """Tham số bộ sinh dữ liệu. Cùng cấu hình thì cho ra cùng dữ liệu.
-
-    `history_start` thêm giai đoạn trước `start`, sinh bằng hạt giống riêng nên không làm đổi
-    dữ liệu từ `start` trở đi. Đặt bằng `start` để không sinh lịch sử.
-    """
-
     history_start: datetime = datetime(2025, 1, 1)
     start: datetime = datetime(2026, 6, 1)
     end: datetime = datetime(2026, 12, 1)
@@ -99,7 +83,6 @@ class SimulationConfig:
 
     @property
     def history(self) -> SimulationConfig:
-        """Cấu hình của giai đoạn lịch sử, kết thúc đúng lúc giai đoạn chính bắt đầu."""
         return replace(self, start=self.history_start, end=self.start, seed=self.seed + 1)
 
     @property

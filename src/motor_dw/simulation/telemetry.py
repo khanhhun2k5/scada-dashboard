@@ -1,9 +1,3 @@
-"""Mô hình nhiệt bậc nhất và tín hiệu cảm biến.
-
-Nhiệt độ cuộn dây tiến về trạng thái ổn định:
-    T_ổn_định = T_môi_trường + ΔT_định_mức * (0,25 + 0,75 * tải²) * hệ_số_nhiệt_trở
-với hằng số thời gian τ của từng động cơ. Chạm giới hạn cách điện thì rơ-le nhiệt cắt máy.
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -18,13 +12,10 @@ from motor_dw.simulation.schedule import KILN_AREA_ID, kiln_trip_mask, peak_tari
 
 
 TRIP_HOURS = 4
-"""Thời gian để nguội và kiểm tra trước khi chạy lại sau khi rơ-le nhiệt cắt."""
 
 
 @dataclass(frozen=True)
 class Signals:
-    """Tín hiệu sạch, mỗi mảng có dạng (bước thời gian, động cơ)."""
-
     timestamps: pd.DatetimeIndex
     running: np.ndarray
     load: np.ndarray
@@ -36,7 +27,6 @@ class Signals:
 
 
 def _smooth_noise(rng: np.random.Generator, shape: tuple[int, int], rho: float, sd: float) -> np.ndarray:
-    """Nhiễu AR(1): dao động tải thực tế có quán tính, không phải nhiễu trắng."""
     shocks = rng.normal(0, sd * np.sqrt(1 - rho**2), shape)
     out = np.empty(shape)
     out[0] = shocks[0]
@@ -45,10 +35,8 @@ def _smooth_noise(rng: np.random.Generator, shape: tuple[int, int], rho: float, 
     return out
 
 
-# Nhiệt độ nền theo ngày trong năm (ngày, °C): đông lạnh, hè nóng từ tháng 6 đến hết tháng 7.
 _SEASON_DAY = (1, 15, 60, 105, 135, 152, 212, 334, 366)
 _SEASON_C = (21.0, 19.5, 22.0, 27.0, 30.0, 31.5, 31.5, 24.5, 21.0)
-# Các đợt nắng nóng, mỗi ngày cộng thêm 4 °C.
 _HEATWAVES = (("2025-07-08", "2025-07-18"), ("2026-06-19", "2026-07-01"))
 
 
@@ -64,10 +52,6 @@ def _ambient(ts: pd.DatetimeIndex, motors: list[Motor], rng: np.random.Generator
 
 
 def _cooling_drift(ts: pd.DatetimeIndex, motor_count: int, seed: int) -> np.ndarray:
-    """Hệ số nhiệt trở của máy khỏe cũng trôi chậm vài phần trăm vì bụi, độ ẩm và sai số lắp cảm biến.
-
-    Dùng hạt giống riêng để không làm đổi các tín hiệu ngẫu nhiên khác.
-    """
     days = np.arange(len(ts)) * (ts[1] - ts[0]) / pd.Timedelta(days=1)
     knots = np.arange(int(days[-1]) + 2)
     daily = _smooth_noise(np.random.default_rng([seed, 1]), (len(knots), motor_count), np.exp(-1 / 20), 0.025)
@@ -121,12 +105,10 @@ def simulate(config: SimulationConfig, motors: list[Motor], faults: list[Fault],
         else:
             load[window, j] = fault.severity + rng.normal(0, 0.015, len(progress))
         if fault.resolved and fault.kind is not FaultKind.OVERLOAD:
-            # Dừng máy để sửa: 4 đến 12 giờ sau khi kết thúc sự cố.
             running[fault.end_step : fault.end_step + int(rng.integers(24, 72)), j] = False
     load = np.where(running, load, 0.0)
 
     rise = np.tile([rated_rise(motor.insulation_class) for motor in motors], (n, 1))
-    # Quấn lại dây (SpecChange) không đổi tổn hao: chỉ ngưỡng thay đổi, không phải nhiệt độ.
     steady_rise = np.where(running, rise * (0.25 + 0.75 * load**2) * resistance, 0.0)
     limit = np.array([INSULATION_CLASSES[motor.insulation_class].limit_c for motor in motors])
     trip_steps = TRIP_HOURS * 60 // config.interval_minutes
@@ -146,7 +128,6 @@ def simulate(config: SimulationConfig, motors: list[Motor], faults: list[Fault],
 
 
 def to_readings(signals: Signals, motors: list[Motor], rng: np.random.Generator) -> pd.DataFrame:
-    """Chuyển tín hiệu thành bảng bản ghi như gateway cảm biến gửi về."""
     n, m = signals.load.shape
     noise = lambda sd: rng.normal(0, sd, (n, m))  # noqa: E731
     rated_current = np.array([motor.rated_current_a for motor in motors])
@@ -179,7 +160,6 @@ def to_readings(signals: Signals, motors: list[Motor], rng: np.random.Generator)
 
 
 def corrupt(readings: pd.DataFrame, config: SimulationConfig, rng: np.random.Generator) -> pd.DataFrame:
-    """Chèn lỗi thường gặp của cảm biến: mất giá trị, giá trị phi lý, bản ghi trùng."""
     dirty = readings.copy()
     size = len(dirty)
     phases = ["winding_u_c", "winding_v_c", "winding_w_c"]

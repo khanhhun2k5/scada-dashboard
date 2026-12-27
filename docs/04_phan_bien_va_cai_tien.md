@@ -162,7 +162,7 @@ Lịch sử của DC-02 trước ngày quấn lại 14/09/2026 từng được v
 
 ### Đối chiếu với tiêu chí dựng dashboard HTML
 
-Bộ tiêu chí lấy từ hướng dẫn `build-dashboard`: thẻ chỉ số, bộ lọc chung, bảng sắp xếp được, tốc độ, in ấn, mở không cần mạng.
+Bộ tiêu chí gồm: thẻ chỉ số, bộ lọc chung, bảng sắp xếp được, tốc độ, in ấn, mở không cần mạng.
 
 | Tiêu chí | Đo được | Kết luận |
 |---|---|---|

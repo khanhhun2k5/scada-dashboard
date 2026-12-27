@@ -162,7 +162,6 @@ def test_failed_check_blocks_export(paths, warehouse, tmp_path):
 
 
 def test_thermal_relay_limits_overheating(warehouse):
-    # Rơ-le cắt khi chạm giới hạn nên máy không thể chạy lâu ở trên giới hạn.
     above, total = warehouse.execute("SELECT count(*) FILTER (margin_c < -2 AND is_running), count(*) FROM dw.fact_reading").fetchone()
     assert above / total < 0.0005
 
@@ -211,7 +210,6 @@ def test_surge_warning_comes_before_limit(surge_warehouse):
 
 
 def test_surge_warning_catches_most_overload_trips(surge_warehouse):
-    # Lần chạm đầu tiên sau ít nhất 12 giờ không chạm; cảnh báo phải có trước đó.
     trips, warned = surge_warehouse.execute("""WITH over AS (
             SELECT motor_code, reading_ts, lag(reading_ts) OVER (PARTITION BY motor_code ORDER BY reading_ts) AS previous
             FROM dw.fact_reading JOIN dw.dim_motor USING (motor_key) WHERE margin_c < 0

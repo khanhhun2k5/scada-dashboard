@@ -1,4 +1,3 @@
-"""Dòng lệnh: python -m motor_dw {generate,etl,map,web,all}."""
 from __future__ import annotations
 
 import argparse
@@ -12,8 +11,8 @@ from motor_dw.web_export import export_web_data
 
 
 def main() -> None:
-    sys.stdout.reconfigure(encoding="utf-8")  # chuyển hướng ra tệp trên Windows mặc định là cp1252, thiếu chữ tiếng Việt
-    parser = argparse.ArgumentParser(prog="motor_dw", description=__doc__)
+    sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(prog="motor_dw", description="Dòng lệnh: python -m motor_dw {generate,etl,map,web,all}.")
     parser.add_argument("command", choices=["generate", "etl", "map", "web", "all"])
     command = parser.parse_args().command
     paths = default_paths()

@@ -1,8 +1,3 @@
-"""Gộp các tệp Parquet thành một tệp JavaScript cho bản web tĩnh.
-
-Tệp là `window.DATA = {...}` thay vì JSON để mở được index.html ngay từ ổ đĩa, không cần máy chủ.
-Module chỉ gộp và làm gọn; các độ đo được tính trong web/metrics.js, theo đúng DAX của bản Power BI.
-"""
 from __future__ import annotations
 
 import json
@@ -18,37 +13,27 @@ TABLES = (
     "fact_motor_outlook", "fact_motor_status", "fact_motor_sign", "fact_motor_load_point", "fact_motor_event",
 )
 
-# Ngày được ghi bằng số thứ tự tính từ ngày đầu (0, 1, 2...). Mỗi truy vấn trả (motor_code, ...) theo thứ tự cố định.
 _QUERIES = {
-    # [ngày, khung 4 giờ, phút quá nhiệt], chỉ gồm khung có quá nhiệt.
     "hot": """SELECT motor_code, day, hour_key // 4, sum(warning_minutes + critical_minutes)::INTEGER AS minutes
         FROM hour GROUP BY ALL HAVING minutes > 0 ORDER BY ALL""",
-    # [ngày, nguyên nhân, phút quá nhiệt]. Mỗi giờ quá nhiệt thuộc đúng một đợt, vì các đợt cách nhau hơn 60 phút;
-    # nhờ vậy đợt kéo qua đêm được chia đúng ngày, và tổng theo nguyên nhân bằng tổng của "hot".
     "hotCauses": """SELECT h.motor_code, h.day, e.cause_key, sum(h.warning_minutes + h.critical_minutes)::INTEGER
         FROM hour h JOIN dim_date d USING (date_key) JOIN episode e ON e.motor_code = h.motor_code
             AND d.full_date + to_hours(h.hour_key) BETWEEN date_trunc('hour', e.started_at) AND e.ended_at - INTERVAL 1 SECOND
         WHERE h.warning_minutes + h.critical_minutes > 0 GROUP BY ALL ORDER BY ALL""",
-    # [từ ngày, cảnh báo, nguy hiểm, giới hạn]; có nhiều dòng khi máy được quấn lại sang cấp cách điện khác.
     "limits": """SELECT motor_code, greatest(date_diff('day', (SELECT min(full_date) FROM dim_date), min(valid_from)::DATE), 0) AS since, warning_c, critical_c, limit_c
         FROM dim_motor GROUP BY motor_code, warning_c, critical_c, limit_c ORDER BY motor_code, since""",
     "legacy": """SELECT motor_code, day, count(*) FROM fact_legacy_alert JOIN motor USING (motor_key) JOIN day USING (date_key)
         GROUP BY ALL ORDER BY ALL""",
-    # [ngày bắt đầu, nguyên nhân, phút quá nhiệt, có chạm giới hạn]
     "episodes": """SELECT motor_code, day, cause_key, hot_minutes, (margin_min_c < 0)::INTEGER
         FROM fact_overheat_episode JOIN motor USING (motor_key) JOIN day ON date_key = start_date_key ORDER BY motor_code, started_at""",
-    # [ngày thứ mấy, dự báo, thấp, cao]
     "forecast": """SELECT motor_code, horizon_day, round(forecast_c, 2), round(low_c, 2), round(high_c, 2)
         FROM fact_motor_outlook JOIN motor USING (motor_key) WHERE forecast_c IS NOT NULL ORDER BY motor_code, horizon_day""",
     "signs": """SELECT motor_code, sign_name, round(value, 2), unit, threshold::DOUBLE, round(threshold_ratio, 4)
         FROM fact_motor_sign JOIN motor USING (motor_key) ORDER BY motor_code, threshold_ratio DESC""",
-    # [là bảy ngày cuối, tải %, độ nóng hơn môi trường]
     "loads": """SELECT motor_code, (period_name = 'Bảy ngày cuối')::INTEGER AS recent, round(load_pct, 1), round(rise_c, 1)
         FROM fact_motor_load_point JOIN motor USING (motor_key) ORDER BY motor_code, recent, point_ts""",
-    # [ngày, loại, chi tiết, giờ, °C], mới nhất ở trên.
     "events": """SELECT motor_code, day, event_type, detail, round(hours, 1), round(peak_c, 1)
         FROM fact_motor_event JOIN motor USING (motor_key) JOIN day USING (date_key) ORDER BY motor_code, event_at DESC, event_type""",
-    # [bước, ngày hết hạn, tổ phụ trách, phút dừng máy], chỉ lệnh sửa chữa.
     "repairs": """SELECT motor_code, progress_step, date_diff('day', (SELECT min(full_date) FROM dim_date), due_at::DATE), assigned_to, downtime_minutes
         FROM fact_work_order JOIN motor USING (motor_key) WHERE order_type = 'Sửa chữa' ORDER BY motor_code, opened_at""",
 }
@@ -82,7 +67,6 @@ def _motors(db: duckdb.DuckDBPyConnection) -> dict[str, dict[str, Any]]:
 
 
 def _add_daily(db: duckdb.DuckDBPyConnection, motors: dict[str, dict[str, Any]]) -> None:
-    """Chuỗi theo ngày, phần tử thứ i là ngày thứ i: đỉnh, xu hướng, chỉ số nhiệt trở, môi trường."""
     rows = db.execute("""
         WITH outlook AS (
             SELECT motor_code, day, round(peak_c, 1) AS peak, round(trend_c, 1) AS trend
@@ -100,7 +84,6 @@ def _add_daily(db: duckdb.DuckDBPyConnection, motors: dict[str, dict[str, Any]])
 
 
 def _add_weeks(db: duckdb.DuckDBPyConnection, motors: dict[str, dict[str, Any]]) -> None:
-    """`weeks[0]` là 7 ngày cuối, `weeks[1]` là 7 ngày trước đó: [đỉnh, biên nhiệt nhỏ nhất, chỉ số nhiệt trở]."""
     for motor in motors.values():
         motor["weeks"] = [None, None]
     for code, week, *values in db.execute("""
@@ -111,7 +94,6 @@ def _add_weeks(db: duckdb.DuckDBPyConnection, motors: dict[str, dict[str, Any]])
 
 
 def _add_status(db: duckdb.DuckDBPyConnection, motors: dict[str, dict[str, Any]]) -> None:
-    """`status[0]` là cuối ngày cuối, `status[1]` là 7 ngày trước đó. `serious`: số ngày liền tới ngày cuối ở mức Cao hoặc Khẩn cấp."""
     for motor in motors.values():
         motor["status"] = [None, None]
     for row in _records(db, """
@@ -146,7 +128,6 @@ def build_web_data(paths: ProjectPaths) -> dict[str, Any]:
 
 
 def export_web_data(paths: ProjectPaths) -> int:
-    """Ghi web/data.js, trả về số byte."""
     text = json.dumps(build_web_data(paths), ensure_ascii=False, separators=(",", ":"))
     paths.web_data.parent.mkdir(parents=True, exist_ok=True)
     return paths.web_data.write_bytes(f"window.DATA={text};\n".encode())

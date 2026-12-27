@@ -1,4 +1,3 @@
-"""Lịch vận hành nhà máy: những lúc cả khu dừng máy theo kế hoạch, theo sự cố lò hoặc theo giá điện."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -11,15 +10,12 @@ KILN_AREA_ID = 2
 
 @dataclass(frozen=True)
 class PlannedStop:
-    """Các khu dừng máy từ đầu ngày `first` đến hết ngày `last`."""
-
     first: str
     last: str
     area_ids: tuple[int, ...]
     reason: str
 
 
-# Độ dài đợt đại tu lò là GIẢ ĐỊNH, chưa có nguồn công bố để đối chiếu.
 PLANNED_STOPS = (
     PlannedStop("2025-01-28", "2025-02-02", (3,), "Nghỉ Tết, ngừng xuất hàng"),
     PlannedStop("2025-02-10", "2025-02-24", (KILN_AREA_ID,), "Đại tu lò"),
@@ -30,7 +26,6 @@ PLANNED_STOPS = (
 )
 _KILN_TRIPS_PER_YEAR = 5
 
-# Khung giờ cao điểm thứ Hai đến thứ Bảy. Khung mới gom vào buổi tối, áp dụng từ 01/11/2026 (Quyết định 963/QĐ-BCT).
 _NEW_TARIFF_FROM = pd.Timestamp("2026-11-01")
 _OLD_PEAK_HOURS = ((9.5, 11.5), (17.0, 20.0))
 _NEW_PEAK_HOURS = ((17.5, 22.5),)
@@ -46,11 +41,9 @@ def planned_stop_mask(ts: pd.DatetimeIndex, area_id: int) -> np.ndarray:
 
 
 def kiln_trip_mask(ts: pd.DatetimeIndex, interval_minutes: int, rng: np.random.Generator) -> np.ndarray:
-    """Lò dừng đột xuất 8 đến 40 giờ thì mọi máy trong khu lò cùng dừng."""
     stopped = np.zeros(len(ts), dtype=bool)
     days = len(ts) * interval_minutes / 1440
     for _ in range(int(rng.poisson(_KILN_TRIPS_PER_YEAR * days / 365))):
-        # Chừa 30 ngày cuối: hiện trạng cuối kỳ do kịch bản sự cố quyết định.
         start = int(rng.integers(0, max(1, len(ts) - 30 * 1440 // interval_minutes)))
         stopped[start : start + int(rng.uniform(8, 40) * 60 / interval_minutes)] = True
     return stopped

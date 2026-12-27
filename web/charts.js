@@ -1,9 +1,7 @@
-/* Hàm vẽ SVG. Mỗi hàm nhận kích thước và số liệu, trả về chuỗi SVG; không giữ trạng thái. */
 (function (root) {
   "use strict";
   const { fmt } = root.Metrics;
   const LEVEL_COLOR = ["", "#B3261E", "#E09600", "#2370CD", "#9FB0C2"];
-  // Bốn màu nguyên nhân phân biệt được từng đôi, kể cả với người mù màu; không trùng màu của mức cảnh báo.
   const CAUSE_COLOR = ["#8A94A0", "#6A3FB5", "#1A9BA8", "#A8327A", "#B06F2A"];
   const n = (x) => +x.toFixed(2);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -22,7 +20,6 @@
   }
   const grid = (values, y, x1, x2, digits = 0) => values.map((v) => line(x1, y(v), x2, y(v), "#E9ECF0") + text(x1 - 8, y(v) + 4, fmt(v, digits), 'text-anchor="end"')).join("");
 
-  /** Hình của từng mức: tam giác, thoi, tròn, để không chỉ dựa vào màu. */
   function levelMark(level, x, y, r, extra = "") {
     const shape = level === 1 ? `<path d="M0 ${-r * 1.1}L${r * 1.1} ${r * .8}H${-r * 1.1}Z"/>` : level === 2 ? `<path d="M0 ${-r * 1.15}L${r * 1.15} 0 0 ${r * 1.15} ${-r * 1.15} 0Z"/>` : `<circle r="${r}"/>`;
     return `<g transform="translate(${n(x)} ${n(y)})" fill="${LEVEL_COLOR[level]}" stroke="#fff" ${extra}>${shape}</g>`;
@@ -31,7 +28,6 @@
   const key = (level) => `<svg viewBox="-7 -7 14 14">${levelMark(level, 0, 0, 5.5)}</svg>`;
   const legend = (items) => `<div class="legend">${items.map(([mark, label]) => `<span>${mark}${esc(label)}</span>`).join("")}</div>`;
 
-  /** Cột đứng, xếp chồng hoặc đặt cạnh nhau. bars: [{label, tip, attrs, total, parts: [{value, color}]}] */
   function columns(w, h, { label, bars, stacked = false, values = false, gap = .3 }) {
     const left = 38, bottom = 22, top = values ? 20 : 8;
     const max = Math.max(1, ...bars.map((b) => (stacked ? b.total : Math.max(...b.parts.map((p) => p.value)))));
@@ -56,18 +52,15 @@
     return svg(w, h, label, grid(ticks(max), y, left, w) + body);
   }
 
-  /** Đỉnh nhiệt độ theo ngày: thực tế, xu hướng, dự báo và khoảng 80%. */
   function temperature(w, h, { label, M, m, days, trend = false, repairs = [], compact = false }) {
     const left = compact ? 28 : 36, bottom = compact ? 4 : 22, top = 6, right = compact ? 4 : 10;
     const ahead = days[days.length - 1] === M.last ? m.forecast : [];
     const end = days[days.length - 1] + (ahead.length ? 14 : 0);
     const seen = days.map((d) => m.peak[d]).filter((v) => v != null);
-    // Ngưỡng theo thời gian: máy được quấn lại có ngưỡng khác trước và sau ngày đó.
     const spans = m.limits.map(([from, warning, , limit], i) => ({ from: Math.max(from, days[0]), to: Math.min(i + 1 < m.limits.length ? m.limits[i + 1][0] : end, end), warning, limit })).filter((p) => p.to > p.from || p.from === end);
     const low = 20 * Math.floor(Math.min(...seen, ...ahead.map((f) => f[2]), ...spans.map((p) => p.warning)) / 20);
     const high = 10 * Math.ceil((Math.max(...spans.map((p) => p.limit), ...seen, ...ahead.map((f) => f[3])) + (spans.length > 1 && !compact ? 24 : 9)) / 10);
     const x = scale(days[0], end, left, w - right), y = scale(low, high, h - bottom, top);
-    // Ngắt nét khi bộ lọc bỏ hẳn một quãng thời gian; ngày máy nghỉ thì vẫn nối.
     const track = (series, attrs) => {
       const runs = []; let before = null;
       days.forEach((d) => { if (before == null || d - before > 1) runs.push([]); before = d; if (series[d] != null) runs[runs.length - 1].push([x(d), y(series[d])]); });
@@ -94,7 +87,7 @@
     if (compact) return svg(w, h, label, s);
     const halo = 'stroke="#fff" stroke-width="3" paint-order="stroke"';
     s += spans.map((p, i) => {
-      const at = i ? x(p.from) + 3 : left + 2, below = i ? 13 : -5; // ngưỡng mới ghi dưới vạch, tránh nhãn "Số đo cuối"
+      const at = i ? x(p.from) + 3 : left + 2, below = i ? 13 : -5;
       return text(at, y(p.limit) + below, i ? p.limit : `Giới hạn cách điện: ${p.limit}`, `class="axis" style="fill:#B3261E" ${halo}`) + text(at, y(p.warning) + below, i ? p.warning : `Cảnh báo: ${p.warning}`, `class="axis" style="fill:#8A5A00" ${halo}`);
     }).join("");
     for (const d of repairs) {
@@ -133,7 +126,6 @@
       + text((left + w) / 2, h - 4, "Còn cách giới hạn (°C)", 'text-anchor="middle"') + text(11, (h - bottom) / 2, "Chỉ số nhiệt trở", `text-anchor="middle" transform="rotate(-90 11 ${n((h - bottom) / 2)})"`) + body);
   }
 
-  /** Nhiệt trở cần hai chữ số vì ngưỡng là 1,15; các dấu hiệu khác một chữ số là đủ. */
   const signValue = (value, unit) => `${fmt(value, unit === "lần" ? 2 : 1)} ${unit}`;
   function signs(w, h, { label, rows }) {
     const left = 104, right = 46, max = Math.max(1.35, ...rows.map((r) => r[4])), x = scale(0, max, left, w - right), band = (h - 8) / Math.max(4, rows.length);
@@ -163,7 +155,6 @@
       + known.map((d) => `<g class="hit" data-tip="${esc(`${M.dmy(d)}\nChỉ số nhiệt trở ${fmt(m.cooling[d], 2)}`)}"><rect x="${n(x(d) - wide / 2)}" y="0" width="${n(wide)}" height="${n(h - bottom)}"/>${line(x(d), 8, x(d), h - bottom, "#5B6673")}</g>`).join(""));
   }
 
-  /** Mặt bằng nhà máy, đường đi tới máy đang xem và nhãn của các máy có cảnh báo. */
   function siteMap({ M, motors, m, plan }) {
     const y = (o) => 280 - o.y, special = motors.filter((o) => M.level(o) < 4 || o === m), normal = motors.filter((o) => !special.includes(o));
     let s = plan;
@@ -176,7 +167,6 @@
     }).join("");
     return `<svg width="100%" height="100%" viewBox="0 0 480 280" fill="none" role="group" aria-label="Bản đồ nhà máy">${s}</svg>`;
   }
-  /** Vùng quanh máy. `ratio`: rộng chia cao của khung, để không nhãn nào bị cắt ở mép. */
   function closeUp({ M, all, m, plan, ratio }) {
     const w = Math.min(480, Math.max(120, 107 * ratio)), h = Math.min(280, w / ratio), y = 280 - m.y, vx = Math.max(0, Math.min(480 - w, m.x - w / 2)), vy = Math.max(0, Math.min(280 - h, y - h / 2)), color = ["", "#B3261E", "#B87A00", "#2370CD", "#2370CD"][M.level(m)];
     const near = all.filter((o) => o !== m && o.x > vx + 2 && o.x < vx + w - 2 && 280 - o.y > vy + 2 && 280 - o.y < vy + h - 2);

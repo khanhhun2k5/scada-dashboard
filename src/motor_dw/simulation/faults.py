@@ -1,4 +1,3 @@
-"""Kịch bản sự cố. Đây là "sự thật" của mô phỏng, ETL không được đọc."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -18,8 +17,6 @@ class FaultKind(StrEnum):
 
 @dataclass(frozen=True)
 class Fault:
-    """Một sự cố trên một động cơ, tính theo bước thời gian [start, end)."""
-
     kind: FaultKind
     motor_code: str
     start_step: int
@@ -28,14 +25,11 @@ class Fault:
     resolved: bool = True
 
 
-# (động cơ, ngày bắt đầu, số ngày, mức độ, đã xử lý chưa); ngày tính từ đầu giai đoạn
 FaultRow = tuple[str, int, int, float, bool]
 
 
 @dataclass(frozen=True)
 class FaultPlan:
-    """Các sự cố được đặt sẵn trong một giai đoạn mô phỏng."""
-
     cooling: tuple[FaultRow, ...]
     bearing: tuple[FaultRow, ...]
     voltage: tuple[FaultRow, ...]
@@ -62,7 +56,6 @@ CURRENT_PLAN = FaultPlan(
     overload_count=75,
 )
 
-# Lịch sử từ 01/01/2025 (516 ngày). Bụi và nóng làm tắc làm mát dày hơn trong tháng 4 đến 9.
 HISTORY_PLAN = FaultPlan(
     cooling=(
         ("DC-17", 12, 28, 0.62, True), ("DC-08", 55, 30, 0.66, True), ("DC-14", 92, 34, 0.78, True),
@@ -89,15 +82,12 @@ HISTORY_PLAN = FaultPlan(
 
 @dataclass(frozen=True)
 class OpenOrder:
-    """Lệnh sửa chữa đã mở nhưng chưa làm vào cuối kỳ. `accepted_at` là None khi chưa ai nhận việc."""
-
     motor_code: str
     kind: FaultKind
     opened_at: str
     accepted_at: str | None
 
 
-# Truyền động lò không dừng riêng được: tổ sửa chữa đã nhận nhưng phải chờ dừng lò.
 OPEN_ORDERS = (OpenOrder("DC-15", FaultKind.COOLING, "2026-11-27 08:20:00", "2026-11-27 09:05:00"),)
 _OVERLOAD_MOTORS = ["DC-01", "DC-04", "DC-06", "DC-09", "DC-16", "DC-23", "DC-28", "DC-34"]
 

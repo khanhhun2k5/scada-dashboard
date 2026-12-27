@@ -1,4 +1,3 @@
--- Mỗi dòng là một kiểm tra; violations phải bằng 0, nếu không lô nạp bị dừng.
 SELECT 'Tổng số dòng fact_reading khớp vùng đệm' AS check_name,
     abs((SELECT count(*) FROM dw.fact_reading) - (SELECT count(*) FROM stg.reading_clean)) AS violations
 UNION ALL SELECT 'Hạt fact_reading là duy nhất',

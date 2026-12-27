@@ -1,4 +1,3 @@
--- Trích xuất và làm sạch. Biến phiên: raw_glob. Bảng OLTP đã được nạp vào schema src.
 CREATE OR REPLACE TABLE stg.reading_raw AS
 SELECT * FROM read_csv(getvariable('raw_glob'), header = true, filename = 'source_file',
     types = {'reading_ts': 'TIMESTAMP', 'motor_code': 'VARCHAR', 'gateway_id': 'VARCHAR', 'run_state': 'VARCHAR',
@@ -9,7 +8,6 @@ WITH deduplicated AS (
     SELECT * FROM stg.reading_raw
     QUALIFY row_number() OVER (PARTITION BY motor_code, reading_ts ORDER BY source_file) = 1
 ), validated AS (
-    -- Giá trị ngoài dải đo PT100 (-40 đến 250 °C) là lỗi cảm biến, không phải nhiệt độ.
     SELECT *,
         CASE WHEN winding_u_c BETWEEN -40 AND 250 THEN winding_u_c END AS valid_u,
         CASE WHEN winding_v_c BETWEEN -40 AND 250 THEN winding_v_c END AS valid_v,
@@ -17,7 +15,6 @@ WITH deduplicated AS (
     FROM deduplicated
 )
 SELECT reading_ts, motor_code, run_state = 'RUN' AS is_running,
-    -- Pha nóng nhất quyết định tuổi thọ cách điện. greatest() bỏ qua NULL.
     greatest(valid_u, valid_v, valid_w) AS winding_c,
     greatest(bearing_de_c, bearing_nde_c) AS bearing_c,
     ambient_c, load_pct, voltage_unbalance_pct, vibration_mm_s

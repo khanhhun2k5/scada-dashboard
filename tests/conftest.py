@@ -1,4 +1,3 @@
-"""Dữ liệu thưa (mỗi giờ một lần đo) sinh trong thư mục tạm, không chạm vào data/ của dự án."""
 from __future__ import annotations
 
 import shutil
@@ -43,7 +42,6 @@ def warehouse(paths, summary):
 
 @pytest.fixture(scope="session")
 def surge_warehouse(tmp_path_factory):
-    """Đo mỗi 10 phút như thật: quá tải làm nóng máy trong một đến hai giờ nên dữ liệu mỗi giờ quá thưa."""
     root = tmp_path_factory.mktemp("surge")
     shutil.copytree(ROOT / "sql", root / "sql")
     paths = ProjectPaths(root)

@@ -1,19 +1,13 @@
-"""Vẽ mặt bằng nhà máy thành SVG để làm nền cho bản đồ trong Power BI.
-
-Một đơn vị SVG bằng một mét, nên trục của biểu đồ (0 đến 480, 0 đến 280) khớp với hình nền.
-"""
 from __future__ import annotations
 
 from motor_dw.simulation.site_plan import (
     BUILDINGS, GATE, GRID_CELL_M, ROADS, ROUND_STRUCTURES, SITE_HEIGHT_M, SITE_WIDTH_M, Building,
 )
 
-# Nền nhạt và ít màu để máy cần xử lý nổi lên; nhà có động cơ là phần sáng nhất của nền.
 _GROUND, _ROAD = "#EEF2F6", "#D5DDE6"
 _MOTOR_BUILDING, _OTHER_BUILDING, _OUTLINE = "#FFFFFF", "#E3E9EF", "#9AAABB"
 _EQUIPMENT, _TEXT, _MUTED, _GRID = "#E3EAF2", "#33475B", "#5B6B7B", "#DCE3EA"
 
-# Khối thiết bị tĩnh để người đọc nhận ra công trình: (x tây nam, y tây nam, rộng, cao), mét.
 _EQUIPMENT_BOXES = (
     *((x, y0 + dy, w, h) for y0 in (212, 156) for x, dy, w, h in ((206, 6, 14, 30), (232, 16, 70, 7), (302, 10, 32, 17))),
     (98, 208, 22, 18), (98, 166, 22, 8), (415, 210, 22, 20), (415, 196, 22, 6),
@@ -40,7 +34,6 @@ def _building(b: Building) -> str:
 
 
 def short_name(name: str) -> str:
-    """Tên ghi trên bản đồ: bỏ chữ "Nhà" cho vừa khung."""
     rest = name.removeprefix("Nhà ")
     return rest[0].upper() + rest[1:]
 
@@ -52,11 +45,6 @@ def _building_label(b: Building, size: float) -> str:
 
 
 def plan_shapes(label_size: float = 7.6, detailed: bool = False) -> str:
-    """Các hình của mặt bằng, chưa có thẻ svg bao ngoài.
-
-    `detailed` dùng cho khung phóng to: thêm khối thiết bị, bỏ lưới ô và tên nhà có động cơ
-    vì khung cắt ngang chữ.
-    """
     parts = [_rect(0, 0, SITE_WIDTH_M, SITE_HEIGHT_M, _GROUND)]
     if not detailed:
         parts.append(_grid())
@@ -83,14 +71,12 @@ def _grid() -> str:
                for i, x in enumerate(range(0, SITE_WIDTH_M, GRID_CELL_M))]
     numbers = [_text(4.5, SITE_HEIGHT_M - y - GRID_CELL_M / 2 - 2, str(i + 1), 7, _MUTED, centred)
                for i, y in enumerate(range(0, SITE_HEIGHT_M, GRID_CELL_M)) if i not in (3, 6)]
-    # Hàng 4 và 7 có đường chạy qua giữa ô nên đặt số lệch khỏi đường.
     numbers += [_text(4.5, y, row, 7, _MUTED, centred) for row, y in (("4", 148), ("7", 11))]
     north = _text(441, SITE_HEIGHT_M - 13, "↑ Bắc", 7, _TEXT, centred)
     return f"<path d='{lines}' stroke='{_GRID}' stroke-width='.6'/>" + "".join(letters + numbers) + north
 
 
 def render_site_map() -> str:
-    """Bản đồ toàn nhà máy, có lưới ô để gọi vị trí qua bộ đàm."""
     return (f"<svg xmlns='http://www.w3.org/2000/svg' width='{SITE_WIDTH_M * 4}' height='{SITE_HEIGHT_M * 4}' "
             f"viewBox='0 0 {SITE_WIDTH_M} {SITE_HEIGHT_M}' preserveAspectRatio='none' font-family='Segoe UI' fill='none'>"
             f"{plan_shapes()}</svg>")

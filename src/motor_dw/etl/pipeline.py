@@ -1,4 +1,3 @@
-"""Điều phối ETL. Phép biến đổi nằm trong sql/warehouse, module này chỉ chạy theo thứ tự."""
 from __future__ import annotations
 
 import sqlite3
@@ -22,7 +21,7 @@ EXPORT_TABLES = (
 
 
 class DataQualityError(RuntimeError):
-    """Có kiểm tra sau nạp không đạt; dữ liệu không được xuất."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -48,14 +47,11 @@ class EtlSettings:
 
 
 class WarehousePipeline:
-    """Nạp lại toàn bộ, chạy nhiều lần cho cùng kết quả."""
-
     def __init__(self, paths: ProjectPaths, settings: EtlSettings = EtlSettings()) -> None:
         self._paths = paths
         self._settings = settings
 
     def run(self) -> pd.DataFrame:
-        """Chạy đủ các bước, trả về nhật ký lô nạp."""
         self._paths.warehouse_db.parent.mkdir(parents=True, exist_ok=True)
         steps: list[tuple[str, Callable[[duckdb.DuckDBPyConnection], None]]] = [
             ("extract_oltp", self._extract_oltp),

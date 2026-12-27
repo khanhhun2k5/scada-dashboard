@@ -1,5 +1,3 @@
-/* Độ đo của dashboard, chuyển từ DAX của dashboard/dashboard.pbix. Không đụng tới giao diện.
-   Khác bản Power BI một điểm: khu vực của máy là khu vực hiện tại, kể cả với số liệu trước khi điều chuyển (DC-33). */
 (function (root) {
   "use strict";
   const LEVELS = ["", "Khẩn cấp", "Cao", "Theo dõi", "Bình thường"];
@@ -11,14 +9,12 @@
   const round = (x, digits = 0) => { const k = 10 ** digits; return Math.sign(x) * Math.round(Math.abs(x) * k + 1e-9) / k; };
   const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
-  /** Số kiểu Việt Nam: 4.549 và 1,2. */
   function fmt(x, digits = 0) {
     if (x == null) return "";
     const [whole, part] = Math.abs(round(x, digits)).toFixed(digits).split(".");
     return (round(x, digits) < 0 ? "-" : "") + whole.replace(/\B(?=(\d{3})+$)/g, ".") + (part ? "," + part : "");
   }
 
-  /** So hai ô chữ của bảng: mức cảnh báo, ngày, số kiểu Việt Nam, rồi mới tới chữ cái. Ô trống luôn được xếp cuối, kể cả khi đảo chiều. */
   function compareCells(a, b, dir = 1) {
     const blank = (s) => s === "" || s === "–" || s === "chưa có";
     if (blank(a) || blank(b)) return blank(a) - blank(b);
@@ -45,7 +41,6 @@
     const margin = (m) => m.weeks[0][1];
     const byRisk = (a, b) => level(a) - level(b) || margin(a) - margin(b) || (a.code < b.code ? -1 : 1);
 
-    /** Giờ theo nguyên nhân: Map mã nguyên nhân -> giờ. "episodes" tính cả đợt vào ngày bắt đầu, như DAX; "hotCauses" tính vào ngày thật sự nóng. */
     function causeHours(list, inRange, series = "episodes") {
       const hours = new Map();
       for (const m of list) for (const [day, cause, minutes] of m[series]) if (inRange(day)) hours.set(cause, (hours.get(cause) || 0) + minutes / 60);
@@ -85,7 +80,6 @@
       return earliest == null ? null : `${earliest} đến ${latest == null ? "hơn 14" : latest}`;
     }
     const shortRange = (s) => s.replace(" đến ", "–").replace("hơn 14", "14+");
-    /** Ô "Chạm giới hạn" trong bảng: [ý chính, giải thích]. */
     function reachWords(m) {
       const { days, surging, cooled } = m.status[0], range = reachRange(m);
       if (surging) return ["Đang tăng nhanh", "do quá tải"];
@@ -97,14 +91,10 @@
     function reachText(m) {
       return m.status[0].days === 0 ? "Đã chạm hôm nay" : reachRange(m) ? reachRange(m) + " ngày" : suddenHeat(m) ? "Khi quá tải" : "Trên 14 ngày";
     }
-    /** Ngưỡng đang áp dụng vào một ngày: [từ ngày, cảnh báo, nguy hiểm, giới hạn]. */
     const limitsAt = (m, day) => [...m.limits].reverse().find((l) => l[0] <= day) || m.limits[0];
-    /** Số ngày máy ở mức Cao hoặc Khẩn cấp mà chưa có lệnh sửa; 0 nếu đã có lệnh. */
     const unattended = (m) => (level(m) <= 2 && step(m) === 0 ? m.serious : 0);
-    /** Số ngày tới lần đầu đường dự báo chạm giới hạn. */
     function reachDay(m) { const p = m.forecast.find((f) => f[0] > 0 && f[1] >= m.limit); return p ? p[0] : null; }
 
-    /** Mức tăng giảm trên thẻ; màu đỏ chỉ dành cho con số nguy hiểm nên mức xấu đi có màu xanh đậm. `badUp`: tăng là xấu. `relative`: tính theo phần trăm. `noise`: thay đổi nhỏ hơn coi như không đổi. */
     function change(now, before, { digits = 0, unit = "", badUp = true, relative = false, noise = 0 } = {}) {
       if (now == null || before == null) return { text: "Chưa có", color: GRAY };
       let d = relative ? (before === 0 ? Math.sign(now) : round((now - before) / before, 2)) : round(round(now, digits) - round(before, digits), digits);
@@ -121,7 +111,6 @@
     const codes = (list, most) => (list.length <= most ? list.map((m) => m.code).join(", ") : null);
     const EMPTY = "Không có động cơ khớp bộ lọc; bấm Xóa bộ lọc";
 
-    /** Kết luận cho các máy qua bộ lọc; máy khẩn cấp bị bộ lọc che vẫn được nêu tên. */
     function homeHeadline(list) {
       const hidden = motors.filter((m) => level(m) === 1 && !list.includes(m));
       return conclusion(list) + (hidden.length ? `; ngoài bộ lọc còn ${codes(hidden, 3) || hidden.length + " máy"} khẩn cấp` : "");

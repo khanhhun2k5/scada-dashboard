@@ -30,6 +30,12 @@ Dashboard cho biết **động cơ nào cần xử lý ngay, vì sao nóng và b
 
 Bấm một máy trên bản đồ, bảng hoặc biểu đồ rủi ro để xem riêng máy đó. Bộ lọc năm, tháng, khu vực, mức cảnh báo và động cơ dùng chung cho cả ba trang.
 
+Riêng bản web còn có:
+
+- **Bảng số:** xem số liệu của từng biểu đồ; bấm tiêu đề cột để sắp xếp.
+- **In:** mỗi trang vừa một tờ A4 ngang.
+- **Điện thoại:** các thẻ xếp thành một hoặc hai cột; vuốt ngang để xem cả bản đồ.
+
 ## Bắt đầu nhanh
 
 | Cách xem | Cần có | Cách mở |

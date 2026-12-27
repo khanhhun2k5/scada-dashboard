@@ -1,4 +1,3 @@
-"""Dữ liệu vận hành suy ra từ mô phỏng: nhật ký cảnh báo cũ và lệnh bảo trì."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -18,18 +17,11 @@ _WORK = {
 }
 _TEAMS = {area.area_id: f"Tổ cơ điện {area.name}" for area in AREAS}
 _DUE_DAYS = {"A": 1, "B": 3, "C": 7}
-"""Hạn sửa theo nhóm quan trọng của máy, GIẢ ĐỊNH."""
 
 
 def build_legacy_alerts(
     signals: Signals, motors: list[Motor], rng: np.random.Generator, open_until: datetime | None = None
 ) -> pd.DataFrame:
-    """Hệ thống cũ: mỗi lần vượt 100 °C tạo một cảnh báo, không có vùng trễ.
-
-    Giả định hành vi: càng nhiều cảnh báo trong 24 giờ trước, thời gian xác nhận
-    càng dài (mỏi cảnh báo); ca đêm chậm hơn ca ngày.
-    Cảnh báo còn mở ở cuối giai đoạn nhận giờ đóng `open_until`; None nghĩa là vẫn đang mở.
-    """
     above = signals.winding > LEGACY_THRESHOLD_C
     rows = []
     for j, motor in enumerate(motors):

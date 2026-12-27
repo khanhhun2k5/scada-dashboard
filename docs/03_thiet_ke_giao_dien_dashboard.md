@@ -205,6 +205,7 @@ Bản web tính lại các chỉ số từ cùng số liệu trong kho, theo đ�
 | Màu "Lệch pha điện áp" | Giữ như cũ | Xanh ngọc `#1A9BA8`. Màu xanh dương cũ của bản web khó phân biệt với màu tím (ΔE 4,9) và trùng màu mức Theo dõi. Bốn màu nguyên nhân nay cách nhau ít nhất ΔE 10,1 với người mù màu |
 | Nút lọc khi thu gọn | Chỉ có biểu tượng | Biểu tượng kèm chữ |
 | Bản đồ trên điện thoại | Chưa có bố cục | Phóng to, vuốt ngang; tự cuộn tới máy đang xem |
+| Chân trang | Nguồn dữ liệu, nguồn biểu tượng, số trang | Chỉ nguồn biểu tượng |
 | Khoan xuống ngày | Mũi tên xuống đôi ở góc biểu đồ | Bấm một cột; bấm **Về các kỳ** để quay lên |
 | Menu lọc | Che phần bên trái | Đẩy nội dung sang phải khi cửa sổ rộng từ 1280 px; nút lọc ghi số bộ lọc đang dùng |
 

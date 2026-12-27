@@ -1,7 +1,3 @@
--- Cảnh báo sớm tăng nhiệt đột ngột và mức cảnh báo cuối ngày. Biến phiên: sample_minutes, surge_readings, surge_gap_minutes, surge_match_minutes, near_margin_c, urgent_days, high_days, high_hours, forecast_days.
-
--- Nhiệt độ máy sẽ dừng lại nếu giữ nguyên tải hiện tại. Quá tải làm nóng máy trong một đến hai giờ nên dự báo theo ngày không thấy được.
--- Nhiệt trở lấy của ngày gần nhất trước đó: chỉ dùng thông tin đã có vào lúc đo.
 CREATE OR REPLACE TABLE stg.projection AS
 WITH reading AS (
     SELECT m.motor_code, f.motor_key, f.reading_ts, f.margin_c, f.winding_c, m.limit_c,
@@ -16,7 +12,6 @@ WITH reading AS (
 )
 SELECT *, CASE WHEN is_running THEN ambient_c + rise_c * (0.25 + 0.75 * power(load_pct / 100, 2)) END AS projected_c FROM reading;
 
--- Hạt: một lần cảnh báo sớm. reached_at là lúc máy chạm giới hạn thật, NULL nếu không chạm.
 CREATE OR REPLACE TABLE dw.fact_surge_warning AS
 WITH hit AS (
     SELECT *, CASE WHEN reading_ts - lag(reading_ts) OVER w <= to_minutes(getvariable('surge_gap_minutes')::INTEGER) THEN 0 ELSE 1 END AS is_new
@@ -37,11 +32,6 @@ SELECT motor_key, CAST(strftime(warned_at, '%Y%m%d') AS INTEGER) AS date_key, wa
     date_diff('minute', warned_at, reached_at)::INTEGER AS lead_minutes
 FROM matched;
 
--- Hạt: một động cơ tại cuối một ngày. Mức cảnh báo như người trực đã thấy vào ngày đó, nên so được tuần này với tuần trước.
--- alert_level: 1 Khẩn cấp, 2 Cao, 3 Theo dõi, 4 Bình thường. Khẩn cấp chỉ dành cho máy chạm giới hạn hôm đó hoặc sắp chạm;
--- máy đã chạm trong 7 ngày qua nhưng đã nguội xuống mức Cao, chờ kiểm tra (is_cooled).
--- is_surging: cảnh báo tăng đột ngột còn hiệu lực trong giờ cuối của ngày.
--- earliest_days và latest_days là khoảng 80% của ngày chạm giới hạn; latest_days NULL nếu xa hơn forecast_days.
 CREATE OR REPLACE TABLE dw.fact_motor_status AS
 WITH motor_day AS (
     SELECT m.motor_code, d.full_date, sum(f.warning_minutes + f.critical_minutes) / 60.0 AS hot_hours, min(f.margin_min_c) AS margin_c
@@ -81,7 +71,6 @@ WITH motor_day AS (
 )
 SELECT m.motor_key, CAST(strftime(s.full_date, '%Y%m%d') AS INTEGER) AS date_key, s.hot_hours_7d, s.margin_7d_c, s.is_rising, s.is_cooled, s.is_surging, s.surges_7d,
     s.days_to_limit, s.earliest_days, s.latest_days, s.alert_level,
-    -- Hạn sửa luôn trước ngày sớm nhất có thể chạm giới hạn.
     CASE s.alert_level WHEN 1 THEN CASE WHEN s.is_surging THEN 0 ELSE greatest(least(1, s.earliest_days - 1), 0) END
          WHEN 2 THEN greatest(least(getvariable('high_days'), s.earliest_days - 1), 0) END::INTEGER AS due_in_days
 FROM leveled s
