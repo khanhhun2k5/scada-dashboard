@@ -88,7 +88,7 @@
     const halo = 'stroke="#fff" stroke-width="3" paint-order="stroke"';
     s += spans.map((p, i) => {
       const at = i ? x(p.from) + 3 : left + 2, below = i ? 13 : -5;
-      return text(at, y(p.limit) + below, i ? p.limit : `Giới hạn cách điện: ${p.limit}`, `class="axis" style="fill:#B3261E" ${halo}`) + text(at, y(p.warning) + below, i ? p.warning : `Cảnh báo: ${p.warning}`, `class="axis" style="fill:#8A5A00" ${halo}`);
+      return text(at, y(p.limit) + below, i ? p.limit : `Giới hạn: ${p.limit}`, `class="axis" style="fill:#B3261E" ${halo}`) + text(at, y(p.warning) + below, i ? p.warning : `Cảnh báo: ${p.warning}`, `class="axis" style="fill:#8A5A00" ${halo}`);
     }).join("");
     for (const d of repairs) {
       let k = d; while (k < M.last && m.peak[k] == null) k++;
@@ -96,8 +96,8 @@
     }
     s += timeAxis(M, days[0], end, x, h - 6, w - left - right);
     const wide = (x(end) - x(days[0])) / (end - days[0] || 1), strip = (d, t) => `<g class="hit" data-tip="${esc(t)}"><rect x="${n(x(d) - wide / 2)}" y="${top}" width="${n(Math.max(wide, 1))}" height="${n(h - bottom - top)}"/>${line(x(d), top, x(d), h - bottom, "#5B6673")}</g>`;
-    s += days.map((d) => strip(d, `${M.dmy(d)}\n` + (m.peak[d] == null ? "Máy chạy dưới 12 giờ, không có đỉnh" : `Đỉnh ${fmt(m.peak[d], 1)} °C`) + (trend && m.trend[d] != null ? `\nXu hướng ${fmt(m.trend[d], 1)} °C` : "") + (repairs.includes(d) ? "\nSửa chữa" : ""))).join("");
-    s += ahead.slice(1).map((f) => strip(M.last + f[0], `${M.dmy(M.last + f[0])}, dự báo\n${fmt(f[1])} °C\nKhoảng 80%: ${fmt(f[2])} đến ${fmt(f[3])} °C`)).join("");
+    s += days.map((d) => strip(d, `${M.dmy(d)}\n` + (m.peak[d] == null ? "Máy nghỉ" : `Nóng nhất ${fmt(m.peak[d], 1)} °C`) + (trend && m.trend[d] != null ? `\nXu hướng ${fmt(m.trend[d], 1)} °C` : "") + (repairs.includes(d) ? "\nSửa chữa" : ""))).join("");
+    s += ahead.slice(1).map((f) => strip(M.last + f[0], `${M.dmy(M.last + f[0])}, dự báo\n${fmt(f[1])} °C\nCó thể từ ${fmt(f[2])} đến ${fmt(f[3])} °C`)).join("");
     return svg(w, h, label, s);
   }
 
@@ -111,21 +111,6 @@
     }).join("");
   }
 
-  function risk(w, h, { label, M, motors, focus }) {
-    const left = 58, bottom = 38, top = 10, right = 10;
-    const cool = motors.map((m) => m.weeks[0][2]).filter((v) => v != null);
-    const far = 10 * Math.ceil((Math.max(...motors.map(M.margin)) + 2) / 10), near = Math.min(0, 10 * Math.floor(Math.min(...motors.map(M.margin)) / 10));
-    const lo = Math.min(.9, ...cool) - .05, hi = Math.max(1.3, ...cool) + .1;
-    const x = scale(near, far, left + 8, w - right), y = scale(lo, hi, h - bottom, top);
-    const xs = ticks(far, 4), body = [...motors].filter((m) => m.weeks[0][2] != null).sort((a, b) => M.level(b) - M.level(a)).map((m) => {
-      const px = x(M.margin(m)), py = y(m.weeks[0][2]), k = M.level(m), named = k < 4 || m.code === focus;
-      return `<g data-motor="${m.code}" ${named ? `tabindex="0" role="button" aria-label="${m.code}"` : ""}><circle cx="${n(px)}" cy="${n(py)}" r="12" fill="transparent"/>${m.code === focus ? `<circle cx="${n(px)}" cy="${n(py)}" r="10" fill="none" stroke="#0D2F52" stroke-width="2"/>` : ""}${levelMark(k, px, py, 5.5)}${named ? text(px + 12, py + 4, m.code) : ""}</g>`;
-    }).join("");
-    const marks = []; for (let v = Math.ceil(lo * 2) / 2; v <= hi; v += hi - lo > 1.2 ? .5 : .25) marks.push(v);
-    return svg(w, h, label, grid(marks, y, left, w - right, hi - lo > 1.2 ? 1 : 2) + xs.map((v) => text(x(v), h - 20, fmt(v), 'text-anchor="middle"')).join("")
-      + text((left + w) / 2, h - 4, "Còn cách giới hạn (°C)", 'text-anchor="middle"') + text(11, (h - bottom) / 2, "Chỉ số nhiệt trở", `text-anchor="middle" transform="rotate(-90 11 ${n((h - bottom) / 2)})"`) + body);
-  }
-
   const signValue = (value, unit) => `${fmt(value, unit === "lần" ? 2 : 1)} ${unit}`;
   function signs(w, h, { label, rows }) {
     const left = 104, right = 46, max = Math.max(1.35, ...rows.map((r) => r[4])), x = scale(0, max, left, w - right), band = (h - 8) / Math.max(4, rows.length);
@@ -134,25 +119,6 @@
       return `<g class="bar" data-tip="${esc(`${name}\n${signValue(value, unit)}, ngưỡng ${signValue(threshold, unit)}`)}"><rect x="0" y="${n(y)}" width="${n(w)}" height="${n(band)}" fill="transparent"/><path d="M${left} ${n(y0)}h${n(Math.max(0, len - 3))}q3 0 3 3v${n(bar - 6)}q0 3-3 3H${left}Z" fill="${ratio >= 1 ? "#B3261E" : "#7FA8D6"}"/>`
         + text(left - 8, y + band / 2 + 4, name, 'text-anchor="end"') + text(x(ratio) + 7, y + band / 2 + 4, fmt(ratio * 100) + "%", 'class="value" stroke="#fff" stroke-width="4" paint-order="stroke"') + "</g>";
     }).join(""));
-  }
-
-  function load(w, h, { label, points }) {
-    const left = 36, bottom = 36, top = 8, loads = points.map((p) => p[1]);
-    const x0 = 5 * Math.floor(Math.min(...loads) / 5), x1 = 5 * Math.ceil(Math.max(...loads) / 5), top1 = 20 * Math.ceil((Math.max(...points.map((p) => p[2])) + 5) / 20);
-    const x = scale(x0, x1, left + 6, w - 12), y = scale(0, top1, h - bottom, top), xs = [], gap = x1 - x0 > 40 ? 20 : x1 - x0 > 20 ? 10 : 5;
-    for (let v = Math.ceil(x0 / gap) * gap; v <= x1; v += gap) xs.push(v);
-    return svg(w, h, label, grid(ticks(top1), y, left, w) + xs.map((v) => text(x(v), h - 19, fmt(v), 'text-anchor="middle"')).join("") + text((left + w) / 2, h - 4, "Tải (%)", 'text-anchor="middle"')
-      + points.map((p) => `<circle cx="${n(x(p[1]))}" cy="${n(y(p[2]))}" r="4" fill="${p[0] ? "#2370CD" : "#A9B5C1"}" fill-opacity=".85" stroke="#fff" stroke-width=".6" data-tip="${esc(`${p[0] ? "Bảy ngày cuối" : "Đối chứng"}\nTải ${fmt(p[1], 1)}%, nóng hơn môi trường ${fmt(p[2], 1)} °C`)}"/>`).join(""));
-  }
-
-  function cooling(w, h, { label, M, m, days }) {
-    const left = 36, bottom = 22, values = days.map((d) => m.cooling[d]).filter((v) => v != null);
-    const lo = Math.min(.9, ...values) - .02, hi = Math.max(1.3, ...values) + .05, x = scale(days[0], days[days.length - 1], left + 4, w - 8), y = scale(lo, hi, h - bottom, 8);
-    const known = days.filter((d) => m.cooling[d] != null), wide = (w - left) / days.length, marks = [];
-    for (let v = 1; v < hi; v += .25) marks.push(v);
-    return svg(w, h, label, grid(marks, y, left, w, 2) + line(left, y(1.2), w, y(1.2), "#E09600", 'stroke-width="2"') + text(left + 4, y(1.2) - 6, "Mốc cần vệ sinh 1,2", 'class="axis" style="fill:#8A5A00"')
-      + `<path d="${path(known.map((d) => [x(d), y(m.cooling[d])]))}" fill="none" stroke="#2370CD" stroke-width="2.6" stroke-linejoin="round"/>` + timeAxis(M, days[0], days[days.length - 1], x, h - 6, w - left)
-      + known.map((d) => `<g class="hit" data-tip="${esc(`${M.dmy(d)}\nChỉ số nhiệt trở ${fmt(m.cooling[d], 2)}`)}"><rect x="${n(x(d) - wide / 2)}" y="0" width="${n(wide)}" height="${n(h - bottom)}"/>${line(x(d), 8, x(d), h - bottom, "#5B6673")}</g>`).join(""));
   }
 
   function siteMap({ M, motors, m, plan }) {
@@ -167,16 +133,8 @@
     }).join("");
     return `<svg width="100%" height="100%" viewBox="0 0 480 280" fill="none" role="group" aria-label="Bản đồ nhà máy">${s}</svg>`;
   }
-  function closeUp({ M, all, m, plan, ratio }) {
-    const w = Math.min(480, Math.max(120, 107 * ratio)), h = Math.min(280, w / ratio), y = 280 - m.y, vx = Math.max(0, Math.min(480 - w, m.x - w / 2)), vy = Math.max(0, Math.min(280 - h, y - h / 2)), color = ["", "#B3261E", "#B87A00", "#2370CD", "#2370CD"][M.level(m)];
-    const near = all.filter((o) => o !== m && o.x > vx + 2 && o.x < vx + w - 2 && 280 - o.y > vy + 2 && 280 - o.y < vy + h - 2);
-    return `<svg width="100%" height="100%" viewBox="${n(vx)} ${n(vy)} ${n(w)} ${n(h)}" fill="none" role="img" aria-label="Khu vực quanh ${m.code}">${plan}<polyline transform="matrix(1 0 0 -1 0 280)" points="${m.route}" stroke="#0B2E52" stroke-width="1.5" stroke-dasharray="3 1.6"/>`
-      + near.map((o) => `<circle cx="${o.x}" cy="${280 - o.y}" r="1.8" fill="#9FB0C2"/><text x="${n(Math.max(vx + 8, Math.min(vx + w - 8, o.x)))}" y="${280 - o.y + (280 - o.y < vy + h - 8 ? 6.4 : -3.4)}" font-size="4.4" fill="#5B6673" text-anchor="middle">${o.code}</text>`).join("")
-      + `<circle cx="${m.x}" cy="${y}" r="5" fill="${color}" fill-opacity=".22"/><circle cx="${m.x}" cy="${y}" r="2.8" fill="${color}" stroke="#fff" stroke-width=".7"/><text x="${m.x}" y="${y + 11}" font-size="6" font-weight="700" fill="${color}" stroke="#fff" paint-order="stroke" text-anchor="middle">${m.code}</text></svg>`;
-  }
-
   const small = (w, body, label) => `<svg width="${w}" height="24" viewBox="0 0 ${w} 24" role="img" aria-label="${esc(label)}">${body}</svg>`;
   const levelIcon = (level, name) => small(24, levelMark(level, 12, 12, 9) + (level < 3 ? '<path d="M12 7.5V13M12 15V17" stroke="#fff" stroke-width="2"/>' : '<circle cx="12" cy="12" r="6.5" fill="#fff"/><circle cx="12" cy="12" r="3.4" fill="#2370CD"/>'), name);
 
-  root.Charts = { LEVEL_COLOR, CAUSE_COLOR, esc, dot, key, legend, columns, temperature, risk, signs, signValue, load, cooling, siteMap, closeUp, levelIcon };
+  root.Charts = { LEVEL_COLOR, CAUSE_COLOR, esc, dot, key, legend, columns, temperature, signs, signValue, siteMap, levelIcon };
 })(window);

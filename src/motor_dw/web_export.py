@@ -9,8 +9,8 @@ from motor_dw.config import ProjectPaths
 from motor_dw.site_map import plan_shapes
 
 TABLES = (
-    "dim_date", "dim_motor", "dim_cause", "fact_motor_hour", "fact_overheat_episode", "fact_legacy_alert", "fact_work_order",
-    "fact_motor_outlook", "fact_motor_status", "fact_motor_sign", "fact_motor_load_point", "fact_motor_event",
+    "dim_date", "dim_motor", "dim_cause", "fact_motor_hour", "fact_overheat_episode", "fact_work_order",
+    "fact_motor_outlook", "fact_motor_status", "fact_motor_sign", "fact_motor_event",
 )
 
 _QUERIES = {
@@ -22,16 +22,12 @@ _QUERIES = {
         WHERE h.warning_minutes + h.critical_minutes > 0 GROUP BY ALL ORDER BY ALL""",
     "limits": """SELECT motor_code, greatest(date_diff('day', (SELECT min(full_date) FROM dim_date), min(valid_from)::DATE), 0) AS since, warning_c, critical_c, limit_c
         FROM dim_motor GROUP BY motor_code, warning_c, critical_c, limit_c ORDER BY motor_code, since""",
-    "legacy": """SELECT motor_code, day, count(*) FROM fact_legacy_alert JOIN motor USING (motor_key) JOIN day USING (date_key)
-        GROUP BY ALL ORDER BY ALL""",
     "episodes": """SELECT motor_code, day, cause_key, hot_minutes, (margin_min_c < 0)::INTEGER
         FROM fact_overheat_episode JOIN motor USING (motor_key) JOIN day ON date_key = start_date_key ORDER BY motor_code, started_at""",
     "forecast": """SELECT motor_code, horizon_day, round(forecast_c, 2), round(low_c, 2), round(high_c, 2)
         FROM fact_motor_outlook JOIN motor USING (motor_key) WHERE forecast_c IS NOT NULL ORDER BY motor_code, horizon_day""",
     "signs": """SELECT motor_code, sign_name, round(value, 2), unit, threshold::DOUBLE, round(threshold_ratio, 4)
         FROM fact_motor_sign JOIN motor USING (motor_key) ORDER BY motor_code, threshold_ratio DESC""",
-    "loads": """SELECT motor_code, (period_name = 'Bảy ngày cuối')::INTEGER AS recent, round(load_pct, 1), round(rise_c, 1)
-        FROM fact_motor_load_point JOIN motor USING (motor_key) ORDER BY motor_code, recent, point_ts""",
     "events": """SELECT motor_code, day, event_type, detail, round(hours, 1), round(peak_c, 1)
         FROM fact_motor_event JOIN motor USING (motor_key) JOIN day USING (date_key) ORDER BY motor_code, event_at DESC, event_type""",
     "repairs": """SELECT motor_code, progress_step, date_diff('day', (SELECT min(full_date) FROM dim_date), due_at::DATE), assigned_to, downtime_minutes
@@ -61,7 +57,7 @@ def _motors(db: duckdb.DuckDBPyConnection) -> dict[str, dict[str, Any]]:
     rows = _records(db, """SELECT motor_code AS code, equipment AS name, area_name AS area, manufacturer AS maker, power_kw AS kw,
             criticality, year(install_date) AS installed, insulation_class AS insulation, warning_c AS warning, critical_c AS critical,
             limit_c AS "limit", position_code AS position, building, floor_name AS floor, elevation_m AS elevation, site_x_m AS x, site_y_m AS y,
-            grid_ref AS grid, latitude AS lat, longitude AS lon, isolation_panel AS panel, walk_from_workshop_m AS walk, walk_route AS route
+            grid_ref AS grid, isolation_panel AS panel, walk_from_workshop_m AS walk, walk_route AS route
         FROM dim_motor WHERE is_current ORDER BY motor_code""")
     return {row["code"]: row | {name: [] for name in _QUERIES} for row in rows}
 
@@ -71,16 +67,12 @@ def _add_daily(db: duckdb.DuckDBPyConnection, motors: dict[str, dict[str, Any]])
         WITH outlook AS (
             SELECT motor_code, day, round(peak_c, 1) AS peak, round(trend_c, 1) AS trend
             FROM fact_motor_outlook JOIN motor USING (motor_key) JOIN day USING (date_key) WHERE horizon_day = 0
-        ), hourly AS (
-            SELECT motor_code, day, round(sum(cooling_index_sum) / nullif(sum(cooling_index_readings), 0), 3) AS cooling,
-                round(sum(ambient_sum_c) / nullif(sum(ambient_readings), 0), 1) AS ambient
-            FROM hour GROUP BY ALL
         )
-        SELECT c.motor_code, list(peak ORDER BY day), list(trend ORDER BY day), list(cooling ORDER BY day), list(ambient ORDER BY day)
+        SELECT c.motor_code, list(peak ORDER BY day), list(trend ORDER BY day)
         FROM (SELECT DISTINCT motor_code FROM motor) c CROSS JOIN day
-        LEFT JOIN outlook USING (motor_code, day) LEFT JOIN hourly USING (motor_code, day) GROUP BY ALL""").fetchall()
+        LEFT JOIN outlook USING (motor_code, day) GROUP BY ALL""").fetchall()
     for code, *series in rows:
-        motors[code].update(zip(("peak", "trend", "cooling", "ambient"), series))
+        motors[code].update(zip(("peak", "trend"), series))
 
 
 def _add_weeks(db: duckdb.DuckDBPyConnection, motors: dict[str, dict[str, Any]]) -> None:
@@ -123,7 +115,7 @@ def build_web_data(paths: ProjectPaths) -> dict[str, Any]:
         causes = db.execute("SELECT cause_name, recommended_action FROM dim_cause ORDER BY cause_key").fetchall()
     return {
         "first": first, "days": days, "reporting": reporting, "causes": causes, "motors": list(motors.values()),
-        "plan": plan_shapes(), "planDetail": plan_shapes(4.6, detailed=True),
+        "plan": plan_shapes(),
     }
 
 

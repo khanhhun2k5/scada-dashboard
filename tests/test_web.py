@@ -19,18 +19,17 @@ def web(paths, warehouse):
 
 def test_web_has_every_current_motor_and_day(web):
     assert len(web["motors"]) == 40
-    assert all(len(m[name]) == web["days"] for m in web["motors"] for name in ("peak", "trend", "cooling", "ambient"))
+    assert all(len(m[name]) == web["days"] for m in web["motors"] for name in ("peak", "trend"))
     assert all(len(m["forecast"]) == 15 and None not in m["status"] + m["weeks"] for m in web["motors"])
 
 
 def test_web_totals_match_warehouse(web, warehouse):
-    hot, episodes, alerts, events = warehouse.execute("""SELECT (SELECT sum(warning_minutes + critical_minutes) FROM dw.fact_motor_hour),
-        (SELECT count(*) FROM dw.fact_overheat_episode), (SELECT count(*) FROM dw.fact_legacy_alert), (SELECT count(*) FROM dw.fact_motor_event)""").fetchone()
+    hot, episodes, events = warehouse.execute("""SELECT (SELECT sum(warning_minutes + critical_minutes) FROM dw.fact_motor_hour),
+        (SELECT count(*) FROM dw.fact_overheat_episode), (SELECT count(*) FROM dw.fact_motor_event)""").fetchone()
     motors = web["motors"]
     assert sum(h[2] for m in motors for h in m["hot"]) == hot
     assert sum(len(m["episodes"]) for m in motors) == episodes
     assert sum(h[2] for m in motors for h in m["hotCauses"]) == hot
-    assert sum(a[1] for m in motors for a in m["legacy"]) == alerts
     assert sum(len(m["events"]) for m in motors) == events
 
 
@@ -64,18 +63,18 @@ def test_published_metrics():
     script = """
         global.window = {}; require(process.argv[1] + '/data.js'); const data = window.DATA; delete global.window;
         const M = require(process.argv[1] + '/metrics.js').create(data), all = M.motors, m = [...all].sort(M.byRisk)[0];
-        const cards = [M.homeCards(all, m), M.trendCards(all, m), M.motorCards(m)].map((p) => p.map((c) => [c.value, c.change.text]));
+        const cards = [M.homeCards(all, m), M.trendCards(all, m), M.motorCards(m)].map((p) => p.map((c) => [c.value, c.change && c.change.text]));
         console.log(JSON.stringify([m.code, M.homeHeadline(all), M.trendHeadline(m), M.motorHeadline(m), cards]));"""
     done = subprocess.run(["node", "-e", script, WEB.as_posix()], capture_output=True, text=True, encoding="utf-8", check=True)
     assert json.loads(done.stdout) == [
         "DC-15",
-        "Dừng DC-15 để vệ sinh đường gió và quạt, đã trễ 2 ngày; mở lệnh sửa cho DC-22",
-        "DC-15 có thể chạm giới hạn từ 01/12, khả năng cao nhất 03/12",
-        "Mức khẩn cấp. Dừng máy: vệ sinh đường gió và quạt, hạn 28/11 (trễ 2 ngày)",
+        "Dừng DC-15 để vệ sinh đường gió và quạt, đã trễ 2 ngày; giao việc sửa DC-22",
+        "DC-15 có thể tới giới hạn nhiệt khoảng 03/12, sớm nhất 01/12",
+        "Khẩn cấp: dừng máy, vệ sinh đường gió và quạt, đã trễ 2 ngày",
         [
-            [["1", "+ DC-15"], ["233", "▲ 63%"], ["0,5", "▼ 7,5 °C"], ["2", "1 trễ hạn"]],
-            [["2", "Không đổi"], ["166", "▲ 14 °C"], ["493", "▲ 434 giờ"], ["1–14+", "Dễ nhất: 3"]],
-            [["154,5", "▲ 7,5 °C"], ["0,5", "▼ 7,5 °C"], ["1,5", "▲ 6%"], ["122", "▲ 22 giờ"]],
+            [["1", "+ DC-15"], ["233", "▲ 63%"], ["0,5°", "▼ 7,5°"], ["2", "1 trễ hạn"]],
+            [["2", "Không đổi"], ["166°", "▲ 14°"], ["493", "▲ 434 giờ"], ["3 ngày", "Sớm nhất"]],
+            [["154,5°", "▲ 7,5°"], ["0,5°", "▼ 7,5°"], ["48%", "▲ từ 39%"], ["122", "▲ 22 giờ"]],
         ],
     ]
 
@@ -88,7 +87,7 @@ def test_home_headline_names_urgent_motors_hidden_by_filter():
         console.log(JSON.stringify([pick('DC-06'), pick('không có'), pick('DC-15')]));"""
     done = subprocess.run(["node", "-e", script, WEB.as_posix()], capture_output=True, text=True, encoding="utf-8", check=True)
     normal, empty, urgent = json.loads(done.stdout)
-    assert normal == "Không có động cơ khẩn cấp trong bộ lọc; ngoài bộ lọc còn DC-15 khẩn cấp"
+    assert normal == "Không có máy khẩn cấp trong bộ lọc; ngoài bộ lọc còn DC-15 khẩn cấp"
     assert empty.endswith("ngoài bộ lọc còn DC-15 khẩn cấp")
     assert "ngoài bộ lọc" not in urgent
 

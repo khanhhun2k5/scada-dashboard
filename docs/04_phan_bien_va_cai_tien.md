@@ -166,7 +166,7 @@ Bộ tiêu chí gồm: thẻ chỉ số, bộ lọc chung, bảng sắp xếp đ
 
 | Tiêu chí | Đo được | Kết luận |
 |---|---|---|
-| 2–4 thẻ chỉ số, 1–3 biểu đồ | Bốn thẻ mỗi trang; trang 2 có năm biểu đồ, trang 3 có bốn biểu đồ | Vượt mức gợi ý ở trang phân tích. Giữ lại vì mỗi biểu đồ trả lời một câu hỏi riêng và số trang bị giới hạn ở ba |
+| 2–4 thẻ chỉ số, 1–3 biểu đồ | Bốn thẻ mỗi trang; trang 2 có bốn biểu đồ, trang 3 có hai biểu đồ | Trang 2 hơn một biểu đồ. Giữ lại vì mỗi biểu đồ trả lời một câu hỏi riêng |
 | Bộ lọc đổi mọi biểu đồ cùng lúc | Vẽ lại mất 5–26 ms trên máy phát triển | Đạt |
 | Bảng sắp xếp được | Không bảng nào có, kể cả bảng 713 dòng | **Đã sửa**: bấm tiêu đề cột để xếp tăng, giảm, rồi về thứ tự gốc |
 | In được | Ba trang in ra 4, 6 và 20 tờ | **Đã sửa**: mỗi trang một tờ A4 ngang. Bảng dài chỉ in các dòng đầu |
@@ -187,6 +187,21 @@ Ba trang được chụp ở bốn cỡ màn hình (390, 820, 1366 và 1920 px);
 | Màn hình 1920 px còn nhiều khoảng trắng quanh bản đồ và bảng | Cột bản đồ rộng thêm; bảng cao vừa đủ nội dung |
 | Nút "Bảng số" và tên máy trong bảng thấp hơn 24 px | Cao ít nhất 24 px |
 | Lưới nét đứt dễ lẫn với vạch ngưỡng và dự báo | Lưới nét liền, nhạt |
+
+### Bỏ phần thừa trên bản web
+
+Mỗi phần phải trả lời được câu hỏi: người không chuyên mất gì nếu bỏ nó?
+
+| Đã bỏ | Lý do |
+|---|---|
+| Biểu đồ vị trí rủi ro | Chỉ ba máy đáng chú ý, và cả ba đã có trong bảng ở trang chủ |
+| Biểu đồ độ nóng theo tải | Cùng kết luận với phần dấu hiệu bất thường |
+| Biểu đồ chỉ số nhiệt trở | Đã có một con số trên thẻ và một dấu hiệu bất thường |
+| Hình phóng to vị trí máy | Lặp lại bản đồ ngay bên cạnh |
+| Tọa độ, GPS, cao độ, nhóm quan trọng, hãng sản xuất | Không giúp quyết định việc cần làm |
+| Hầu hết dòng chú thích dưới tiêu đề | Tiêu đề đã nói đủ |
+
+Vẫn giữ ngày sớm nhất có thể tới giới hạn và danh sách máy dễ nóng đột ngột, vì bỏ đi sẽ khiến người xem yên tâm nhầm.
 
 ### Đã cân nhắc nhưng không làm
 

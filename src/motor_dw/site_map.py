@@ -6,13 +6,7 @@ from motor_dw.simulation.site_plan import (
 
 _GROUND, _ROAD = "#EEF2F6", "#D5DDE6"
 _MOTOR_BUILDING, _OTHER_BUILDING, _OUTLINE = "#FFFFFF", "#E3E9EF", "#9AAABB"
-_EQUIPMENT, _TEXT, _MUTED, _GRID = "#E3EAF2", "#33475B", "#5B6B7B", "#DCE3EA"
-
-_EQUIPMENT_BOXES = (
-    *((x, y0 + dy, w, h) for y0 in (212, 156) for x, dy, w, h in ((206, 6, 14, 30), (232, 16, 70, 7), (302, 10, 32, 17))),
-    (98, 208, 22, 18), (98, 166, 22, 8), (415, 210, 22, 20), (415, 196, 22, 6),
-    (258, 84, 84, 6), (258, 44, 84, 6),
-)
+_TEXT, _MUTED, _GRID = "#33475B", "#5B6B7B", "#DCE3EA"
 
 
 def _flip(y: float) -> float:
@@ -44,21 +38,18 @@ def _building_label(b: Building, size: float) -> str:
     return _text(b.x + 2.5, b.y + b.height - size - .5, short_name(b.name), size, extra=" font-weight='600'")
 
 
-def plan_shapes(label_size: float = 7.6, detailed: bool = False) -> str:
+def plan_shapes(label_size: float = 7.6) -> str:
     parts = [_rect(0, 0, SITE_WIDTH_M, SITE_HEIGHT_M, _GROUND)]
-    if not detailed:
-        parts.append(_grid())
+    parts.append(_grid())
     parts += [f"<path d='M{r.x1:g} {_flip(r.y1):g}L{r.x2:g} {_flip(r.y2):g}' stroke='{_ROAD}' "
               f"stroke-width='{r.width:g}' stroke-linecap='square'/>" for r in ROADS]
     parts += [_building(b) for b in BUILDINGS]
-    if detailed:
-        parts += [_rect(*box, _EQUIPMENT, " rx='2'") for box in _EQUIPMENT_BOXES]
     for s in ROUND_STRUCTURES:
         parts.append(f"<circle cx='{s.x:g}' cy='{_flip(s.y):g}' r='{s.radius:g}' fill='{_OTHER_BUILDING}'/>")
         first, rest = s.name.split(" ", 1)
         parts.append(_text(s.x, s.y + 1, first, label_size * .85, _MUTED, " text-anchor='middle'"))
         parts.append(_text(s.x, s.y - label_size + 1, rest, label_size * .85, _MUTED, " text-anchor='middle'"))
-    parts += [_building_label(b, label_size) for b in BUILDINGS if not detailed or b.area_id is None]
+    parts += [_building_label(b, label_size) for b in BUILDINGS]
     parts.append(_text(GATE[0] - 3, GATE[1] - 2.5, "Cổng chính →", label_size, extra=" text-anchor='end' font-weight='600'"))
     return "".join(parts)
 

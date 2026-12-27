@@ -187,13 +187,17 @@ Trang này là đích của drill-through. Khi chưa chọn máy, trang hiện m
 
 ## 8. Bản web
 
-![Trang Điều hành cảnh báo nhiệt độ trên bản web](images/web_trang_chu.png)
+![Trang chủ của bản web](images/web_trang_chu.png)
 
-Bản web tính lại các chỉ số từ cùng số liệu trong kho, theo đúng công thức DAX. Một kiểm thử tự động so 12 thẻ chỉ số và ba câu kết luận với ảnh chụp bản Power BI.
+Bản web dành cho người không chuyên: cùng số liệu với bản Power BI nhưng ít biểu đồ, ít chữ phụ và không dùng thuật ngữ. Một kiểm thử tự động giữ cho các con số chính không bị đổi ngoài ý muốn.
 
 | Điểm khác | Bản Power BI | Bản web |
 |---|---|---|
 | Cách mở | Cần Power BI Desktop | Trình duyệt bất kỳ, gửi được liên kết tới từng máy |
+| Tên trang | Điều hành cảnh báo nhiệt độ; Xu hướng, mùa vụ và dự báo; Chi tiết động cơ | Máy nào đang quá nóng?; Sắp tới sẽ ra sao?; tên của máy |
+| Thuật ngữ | Quá nhiệt, tắc làm mát, mòn ổ bi, lệch pha điện áp, chỉ số nhiệt trở 1,5 | Quá nóng, tắc gió làm mát, vòng bi mòn, điện không đều, nóng hơn lúc máy còn tốt 48% |
+| Ngày tới giới hạn | Khoảng, ví dụ 1–14+ | Ngày dễ xảy ra nhất và ngày sớm nhất |
+| Biểu đồ chỉ có ở một bản | Vị trí rủi ro, độ nóng theo tải, chỉ số nhiệt trở, hình phóng to vị trí | Không có |
 | Điện thoại | Chưa có bố cục | Các thẻ tự xếp thành một cột |
 | Xem số liệu của biểu đồ | Rê chuột | Rê chuột, hoặc bấm **Bảng số** |
 | Bấm nút | Giữ Ctrl trong bản Desktop | Bấm bình thường; dùng được bàn phím |
@@ -206,7 +210,7 @@ Bản web tính lại các chỉ số từ cùng số liệu trong kho, theo đ�
 | Nút lọc khi thu gọn | Chỉ có biểu tượng | Biểu tượng kèm chữ |
 | Bản đồ trên điện thoại | Chưa có bố cục | Phóng to, vuốt ngang; tự cuộn tới máy đang xem |
 | Chân trang | Nguồn dữ liệu, nguồn biểu tượng, số trang | Chỉ nguồn biểu tượng |
-| Khoan xuống ngày | Mũi tên xuống đôi ở góc biểu đồ | Bấm một cột; bấm **Về các kỳ** để quay lên |
+| Khoan xuống ngày | Mũi tên xuống đôi ở góc biểu đồ | Bấm một cột; bấm **Về các tuần** để quay lên |
 | Menu lọc | Che phần bên trái | Đẩy nội dung sang phải khi cửa sổ rộng từ 1280 px; nút lọc ghi số bộ lọc đang dùng |
 
 ## 9. Trước và sau

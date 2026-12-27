@@ -28,9 +28,9 @@ Dashboard cho biết **động cơ nào cần xử lý ngay, vì sao nóng và b
 | Xu hướng, mùa vụ và dự báo | Quá nhiệt tăng hay giảm, do đâu, khi nào máy chạm giới hạn? |
 | Chi tiết động cơ | Máy này bị gì, đã sửa mấy lần, sửa có hiệu quả không? |
 
-Bấm một máy trên bản đồ, bảng hoặc biểu đồ rủi ro để xem riêng máy đó. Bộ lọc năm, tháng, khu vực, mức cảnh báo và động cơ dùng chung cho cả ba trang.
+Bấm một máy trên bản đồ hoặc trong bảng để xem riêng máy đó. Bộ lọc năm, tháng, khu vực, mức cảnh báo và động cơ dùng chung cho cả ba trang.
 
-Riêng bản web còn có:
+Bản web nói cùng nội dung bằng lời dễ hiểu hơn, ít biểu đồ hơn, và có thêm:
 
 - **Bảng số:** xem số liệu của từng biểu đồ; bấm tiêu đề cột để sắp xếp.
 - **In:** mỗi trang vừa một tờ A4 ngang.
