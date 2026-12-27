@@ -30,8 +30,36 @@ def test_web_totals_match_warehouse(web, warehouse):
     motors = web["motors"]
     assert sum(h[2] for m in motors for h in m["hot"]) == hot
     assert sum(len(m["episodes"]) for m in motors) == episodes
+    assert sum(h[2] for m in motors for h in m["hotCauses"]) == hot
     assert sum(a[1] for m in motors for a in m["legacy"]) == alerts
     assert sum(len(m["events"]) for m in motors) == events
+
+
+def test_web_hot_time_is_split_by_real_day(web):
+    """Đợt kéo qua đêm phải chia đúng ngày: cùng tổng với "hot" từng ngày và không máy nào nóng quá 24 giờ một ngày."""
+    for motor in web["motors"]:
+        by_day, by_cause = {}, {}
+        for day, _, minutes in motor["hot"]:
+            by_day[day] = by_day.get(day, 0) + minutes
+        for day, _, minutes in motor["hotCauses"]:
+            by_cause[day] = by_cause.get(day, 0) + minutes
+        assert by_cause == by_day
+        assert max(by_day.values(), default=0) <= 24 * 60
+
+
+def test_web_limits_follow_rewinding(web, warehouse):
+    """DC-02 được quấn lại từ cấp F lên cấp H, nên số đo cũ phải so với ngưỡng cũ."""
+    limits = {m["code"]: m["limits"] for m in web["motors"]}
+    changed = warehouse.execute("SELECT date_diff('day', (SELECT min(full_date) FROM dw.dim_date), valid_from::DATE) FROM dw.dim_motor WHERE motor_code = 'DC-02' AND is_current").fetchone()[0]
+    assert limits["DC-02"] == [[0, 130, 145, 155], [changed, 155, 170, 180]]
+    assert all(len(rows) == 1 for code, rows in limits.items() if code != "DC-02")
+
+
+def test_web_counts_days_at_serious_level(web, warehouse):
+    expected = dict(warehouse.execute("""SELECT motor_code, count(*) FROM (
+            SELECT motor_code, alert_level, max(CASE WHEN alert_level > 2 THEN date_key ELSE 0 END) OVER (PARTITION BY motor_code) AS calm, date_key
+            FROM dw.fact_motor_status JOIN dw.dim_motor USING (motor_key)) WHERE date_key > calm GROUP BY motor_code""").fetchall())
+    assert {m["code"]: m["serious"] for m in web["motors"] if m["serious"]} == expected
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="cần Node.js")

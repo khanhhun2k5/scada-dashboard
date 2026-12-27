@@ -33,14 +33,14 @@
     const margin = (m) => m.weeks[0][1];
     const byRisk = (a, b) => level(a) - level(b) || margin(a) - margin(b) || (a.code < b.code ? -1 : 1);
 
-    /** Giờ theo nguyên nhân của các đợt bắt đầu trong khoảng ngày: Map mã nguyên nhân -> giờ. */
-    function causeHours(list, inRange) {
+    /** Giờ theo nguyên nhân: Map mã nguyên nhân -> giờ. "episodes" tính cả đợt vào ngày bắt đầu, như DAX; "hotCauses" tính vào ngày thật sự nóng. */
+    function causeHours(list, inRange, series = "episodes") {
       const hours = new Map();
-      for (const m of list) for (const [day, cause, minutes] of m.episodes) if (inRange(day)) hours.set(cause, (hours.get(cause) || 0) + minutes / 60);
+      for (const m of list) for (const [day, cause, minutes] of m[series]) if (inRange(day)) hours.set(cause, (hours.get(cause) || 0) + minutes / 60);
       return hours;
     }
-    function topCause(list, inRange) {
-      const entries = [...causeHours(list, inRange)].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+    function topCause(list, inRange, series) {
+      const entries = [...causeHours(list, inRange, series)].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
       return entries.length ? { cause: entries[0][0], share: entries[0][1] / sum(entries, (e) => e[1]) } : null;
     }
     const lastWeek = (day) => day > last - 7;
@@ -85,6 +85,10 @@
     function reachText(m) {
       return m.status[0].days === 0 ? "Đã chạm hôm nay" : reachRange(m) ? reachRange(m) + " ngày" : suddenHeat(m) ? "Khi quá tải" : "Trên 14 ngày";
     }
+    /** Ngưỡng đang áp dụng vào một ngày: [từ ngày, cảnh báo, nguy hiểm, giới hạn]. */
+    const limitsAt = (m, day) => [...m.limits].reverse().find((l) => l[0] <= day) || m.limits[0];
+    /** Số ngày máy ở mức Cao hoặc Khẩn cấp mà chưa có lệnh sửa; 0 nếu đã có lệnh. */
+    const unattended = (m) => (level(m) <= 2 && step(m) === 0 ? m.serious : 0);
     /** Số ngày tới lần đầu đường dự báo chạm giới hạn. */
     function reachDay(m) { const p = m.forecast.find((f) => f[0] > 0 && f[1] >= m.limit); return p ? p[0] : null; }
 
@@ -215,7 +219,7 @@
 
     return {
       data, motors, byCode, last, date, dm, dmy, yearOf, monthOf, hotHours, level, margin, byRisk, causeHours, topCause, cause7, suddenHeat, step, dueIn, dueText,
-      decision, reachDay, reachText, reachWords, filterMotors, inDates, filterDays, homeHeadline, trendHeadline, motorHeadline, homeCards, trendCards, motorCards, overloadNote, location, profile,
+      decision, reachDay, reachText, reachWords, limitsAt, unattended, filterMotors, inDates, filterDays, homeHeadline, trendHeadline, motorHeadline, homeCards, trendCards, motorCards, overloadNote, location, profile,
     };
   }
 

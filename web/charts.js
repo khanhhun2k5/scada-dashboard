@@ -61,8 +61,10 @@
     const ahead = days[days.length - 1] === M.last ? m.forecast : [];
     const end = days[days.length - 1] + (ahead.length ? 14 : 0);
     const seen = days.map((d) => m.peak[d]).filter((v) => v != null);
-    const low = 20 * Math.floor(Math.min(...seen, ...ahead.map((f) => f[2]), m.warning) / 20);
-    const high = 10 * Math.ceil((Math.max(m.limit, ...seen, ...ahead.map((f) => f[3])) + 9) / 10);
+    // Ngưỡng theo thời gian: máy được quấn lại có ngưỡng khác trước và sau ngày đó.
+    const spans = m.limits.map(([from, warning, , limit], i) => ({ from: Math.max(from, days[0]), to: Math.min(i + 1 < m.limits.length ? m.limits[i + 1][0] : end, end), warning, limit })).filter((p) => p.to > p.from || p.from === end);
+    const low = 20 * Math.floor(Math.min(...seen, ...ahead.map((f) => f[2]), ...spans.map((p) => p.warning)) / 20);
+    const high = 10 * Math.ceil((Math.max(...spans.map((p) => p.limit), ...seen, ...ahead.map((f) => f[3])) + (spans.length > 1 && !compact ? 24 : 9)) / 10);
     const x = scale(days[0], end, left, w - right), y = scale(low, high, h - bottom, top);
     // Ngắt nét khi bộ lọc bỏ hẳn một quãng thời gian; ngày máy nghỉ thì vẫn nối.
     const track = (series, attrs) => {
@@ -70,11 +72,12 @@
       days.forEach((d) => { if (before == null || d - before > 1) runs.push([]); before = d; if (series[d] != null) runs[runs.length - 1].push([x(d), y(series[d])]); });
       return `<path d="${runs.filter((r) => r.length).map(path).join("")}" fill="none" stroke-linejoin="round" ${attrs}/>`;
     };
-    let s = `<rect x="${left}" y="${top}" width="${n(w - right - left)}" height="${n(y(m.limit) - top)}" fill="#FBF0EF"/>`;
+    let s = spans.map((p) => `<rect x="${n(x(p.from))}" y="${top}" width="${n(x(p.to) - x(p.from))}" height="${n(y(p.limit) - top)}" fill="#FBF0EF"/>`).join("");
     const step = high - low > 100 ? 50 : 25, marks = [];
     for (let v = Math.ceil(low / step) * step; v < high; v += step) marks.push(v);
     s += grid(marks, y, left, w - right);
-    s += line(left, y(m.limit), w - right, y(m.limit), "#B3261E", 'stroke-width="1.6" stroke-dasharray="6 4"') + line(left, y(m.warning), w - right, y(m.warning), "#E09600", 'stroke-width="1.6" stroke-dasharray="6 4"');
+    const dashed = 'stroke-width="1.6" stroke-dasharray="6 4"';
+    s += spans.map((p) => line(x(p.from), y(p.limit), x(p.to), y(p.limit), "#B3261E", dashed) + line(x(p.from), y(p.warning), x(p.to), y(p.warning), "#E09600", dashed)).join("");
     s += track(m.peak, trend ? 'stroke="#B9D0EA" stroke-width="1.6"' : `stroke="#2370CD" stroke-width="${days.length > 200 ? 1.1 : 2}"`);
     if (trend) s += track(m.trend, `stroke="#2370CD" stroke-width="${compact ? 2 : 3.2}"`);
     if (ahead.length) {
@@ -89,7 +92,10 @@
     }
     if (compact) return svg(w, h, label, s);
     const halo = 'stroke="#fff" stroke-width="3" paint-order="stroke"';
-    s += text(left + 2, y(m.limit) - 5, `Giới hạn cách điện: ${m.limit}`, `class="axis" style="fill:#B3261E"`) + text(left + 2, y(m.warning) - 5, `Cảnh báo: ${m.warning}`, `class="axis" style="fill:#8A5A00" ${halo}`);
+    s += spans.map((p, i) => {
+      const at = i ? x(p.from) + 3 : left + 2, below = i ? 13 : -5; // ngưỡng mới ghi dưới vạch, tránh nhãn "Số đo cuối"
+      return text(at, y(p.limit) + below, i ? p.limit : `Giới hạn cách điện: ${p.limit}`, `class="axis" style="fill:#B3261E" ${halo}`) + text(at, y(p.warning) + below, i ? p.warning : `Cảnh báo: ${p.warning}`, `class="axis" style="fill:#8A5A00" ${halo}`);
+    }).join("");
     for (const d of repairs) {
       let k = d; while (k < M.last && m.peak[k] == null) k++;
       if (m.peak[k] != null) s += `<path transform="translate(${n(x(d))} ${n(y(m.peak[k]))})" d="M0-8L7.5 5H-7.5Z" fill="#0D2F52" stroke="#fff"/>`;
@@ -126,11 +132,13 @@
       + text((left + w) / 2, h - 4, "Còn cách giới hạn (°C)", 'text-anchor="middle"') + text(11, (h - bottom) / 2, "Chỉ số nhiệt trở", `text-anchor="middle" transform="rotate(-90 11 ${n((h - bottom) / 2)})"`) + body);
   }
 
+  /** Nhiệt trở cần hai chữ số vì ngưỡng là 1,15; các dấu hiệu khác một chữ số là đủ. */
+  const signValue = (value, unit) => `${fmt(value, unit === "lần" ? 2 : 1)} ${unit}`;
   function signs(w, h, { label, rows }) {
     const left = 104, right = 46, max = Math.max(1.35, ...rows.map((r) => r[4])), x = scale(0, max, left, w - right), band = (h - 8) / Math.max(4, rows.length);
     return svg(w, h, label, line(x(1), 2, x(1), h - 2, "#E09600", 'stroke-width="2"') + rows.map(([name, value, unit, threshold, ratio], i) => {
       const y = 4 + band * i, bar = Math.min(26, band * .62), y0 = y + (band - bar) / 2, len = x(ratio) - left;
-      return `<g class="bar" data-tip="${esc(`${name}\n${fmt(value, 2)} ${unit}, ngưỡng ${fmt(threshold, 2)} ${unit}`)}"><rect x="0" y="${n(y)}" width="${n(w)}" height="${n(band)}" fill="transparent"/><path d="M${left} ${n(y0)}h${n(Math.max(0, len - 3))}q3 0 3 3v${n(bar - 6)}q0 3-3 3H${left}Z" fill="${ratio >= 1 ? "#B3261E" : "#7FA8D6"}"/>`
+      return `<g class="bar" data-tip="${esc(`${name}\n${signValue(value, unit)}, ngưỡng ${signValue(threshold, unit)}`)}"><rect x="0" y="${n(y)}" width="${n(w)}" height="${n(band)}" fill="transparent"/><path d="M${left} ${n(y0)}h${n(Math.max(0, len - 3))}q3 0 3 3v${n(bar - 6)}q0 3-3 3H${left}Z" fill="${ratio >= 1 ? "#B3261E" : "#7FA8D6"}"/>`
         + text(left - 8, y + band / 2 + 4, name, 'text-anchor="end"') + text(x(ratio) + 7, y + band / 2 + 4, fmt(ratio * 100) + "%", 'class="value" stroke="#fff" stroke-width="4" paint-order="stroke"') + "</g>";
     }).join(""));
   }
@@ -178,5 +186,5 @@
   const small = (w, body, label) => `<svg width="${w}" height="24" viewBox="0 0 ${w} 24" role="img" aria-label="${esc(label)}">${body}</svg>`;
   const levelIcon = (level, name) => small(24, levelMark(level, 12, 12, 9) + (level < 3 ? '<path d="M12 7.5V13M12 15V17" stroke="#fff" stroke-width="2"/>' : '<circle cx="12" cy="12" r="6.5" fill="#fff"/><circle cx="12" cy="12" r="3.4" fill="#2370CD"/>'), name);
 
-  root.Charts = { LEVEL_COLOR, CAUSE_COLOR, esc, dot, key, legend, columns, temperature, risk, signs, load, cooling, siteMap, closeUp, levelIcon };
+  root.Charts = { LEVEL_COLOR, CAUSE_COLOR, esc, dot, key, legend, columns, temperature, risk, signs, signValue, load, cooling, siteMap, closeUp, levelIcon };
 })(window);

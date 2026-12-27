@@ -95,8 +95,8 @@ Mức cảnh báo quyết định việc phải làm:
 
 | Mức | Điều kiện | Hạn xử lý |
 |---|---|---|
-| Khẩn cấp | Đã vượt giới hạn, hoặc dự báo chạm trong 3 ngày | 1 ngày |
-| Cao | Dự báo chạm trong 7 ngày, hoặc quá nhiệt từ 12 giờ trong 7 ngày cuối | 7 ngày |
+| Khẩn cấp | Vượt giới hạn trong ngày, dự báo chạm trong 3 ngày, hoặc đang tăng đột ngột vì quá tải | 1 ngày; trong ngày nếu đang tăng đột ngột |
+| Cao | Dự báo chạm trong 7 ngày, quá nhiệt từ 12 giờ, hoặc từng cách giới hạn dưới 5 °C trong 7 ngày cuối | 7 ngày, nhưng luôn trước ngày sớm nhất có thể chạm |
 | Theo dõi | Có quá nhiệt trong 7 ngày cuối | Không đặt hạn |
 | Bình thường | Còn lại | Không có |
 
@@ -199,6 +199,11 @@ Bản web tính lại các chỉ số từ cùng số liệu trong kho, theo đ�
 | Bấm nút | Giữ Ctrl trong bản Desktop | Bấm bình thường; dùng được bàn phím |
 | Màu "Mòn ổ bi" | Hồng `#D65CA8` | Tím đỏ `#A8327A`, vì người mù màu đỏ-xanh khó phân biệt màu hồng với màu "Tắc làm mát" (ΔE 2,2; màu mới đạt 12,6) |
 | Khu vực của máy đã điều chuyển (DC-33) | Theo thời điểm đo | Luôn theo khu vực hiện tại |
+| Giờ theo nguyên nhân | Cả đợt tính vào ngày bắt đầu | Tính vào ngày thật sự nóng, nên cột luôn khớp chú thích |
+| Mũi tên xấu đi | Đỏ | Xanh đậm; đỏ chỉ dành cho con số nguy hiểm |
+| Màu "Quá tải" | Vàng `#E09600` | Tím `#7A4FB0`, để không lẫn với mức Cao |
+| Khoan xuống ngày | Mũi tên xuống đôi ở góc biểu đồ | Bấm một cột; bấm **Về các kỳ** để quay lên |
+| Menu lọc | Che phần bên trái | Đẩy nội dung sang phải khi cửa sổ rộng từ 1280 px; nút lọc ghi số bộ lọc đang dùng |
 
 ## 9. Trước và sau
 

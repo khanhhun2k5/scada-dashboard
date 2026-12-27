@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 
 from motor_dw.config import SimulationConfig, default_paths
 from motor_dw.etl.pipeline import WarehousePipeline
@@ -11,6 +12,7 @@ from motor_dw.web_export import export_web_data
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # chuyển hướng ra tệp trên Windows mặc định là cp1252, thiếu chữ tiếng Việt
     parser = argparse.ArgumentParser(prog="motor_dw", description=__doc__)
     parser.add_argument("command", choices=["generate", "etl", "map", "web", "all"])
     command = parser.parse_args().command

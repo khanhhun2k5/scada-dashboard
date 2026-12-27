@@ -91,7 +91,7 @@ Quy tắc mới tạo 322 đợt trong 183 ngày, tức khoảng 1,8 đợt mỗ
 | F3 | Xếp hạng động cơ theo giờ quá nhiệt và khoảng cách tới giới hạn | Bắt buộc | Điều hành (máy cần chú ý), Xu hướng (vị trí rủi ro) |
 | F4 | Tách giờ quá nhiệt theo nguyên nhân | Bắt buộc | Xu hướng, mùa vụ và dự báo |
 | F5 | Cho thấy máy nào quá nhiệt lặp lại | Nên có | Chi tiết động cơ |
-| F6 | So cảnh báo cũ với quá nhiệt thật | Nên có | Điều hành (thẻ tỷ lệ cảnh báo đúng) |
+| F6 | So cảnh báo cũ với quá nhiệt thật | Nên có | Một phần: chú thích của biểu đồ thời gian ghi số cảnh báo cũ; tỷ lệ đúng chỉ có trong kho |
 | F7 | Xem lịch sử một động cơ so với ngưỡng | Bắt buộc | Chi tiết động cơ |
 | F8 | Lọc theo năm, tháng, khu vực, mức cảnh báo và động cơ | Bắt buộc | Mọi trang |
 | F9 | Cho thấy xu hướng, mùa vụ và so với cùng kỳ năm trước | Bắt buộc | Xu hướng, mùa vụ và dự báo |
@@ -116,7 +116,7 @@ Quy tắc mới tạo 322 đợt trong 183 ngày, tức khoảng 1,8 đợt mỗ
 | Biên nhiệt | Giới hạn cấp cách điện trừ nhiệt độ cuộn dây | Âm nghĩa là đã vượt giới hạn |
 | Chỉ số nhiệt trở | Độ tăng nhiệt chuẩn hóa theo tải, chia cho mức 10 ngày đầu | 1,0 là bình thường |
 | Đợt quá nhiệt | Các lần vượt ngưỡng cách nhau không quá 60 phút | Đơn vị đếm thay cho "cảnh báo" |
-| Mức cảnh báo | Khẩn cấp: đã vượt hoặc dự báo chạm giới hạn trong 3 ngày. Cao: chạm trong 7 ngày, hoặc quá nhiệt từ 12 giờ trong 7 ngày cuối. Theo dõi: có quá nhiệt trong 7 ngày cuối. Còn lại: Bình thường | Các mốc 3 ngày, 7 ngày và 12 giờ là giả định |
+| Mức cảnh báo | Khẩn cấp: vượt giới hạn trong ngày, dự báo chạm trong 3 ngày, hoặc đang tăng đột ngột vì quá tải. Cao: chạm trong 7 ngày, quá nhiệt từ 12 giờ, hoặc từng cách giới hạn dưới 5 °C trong 7 ngày cuối. Theo dõi: có quá nhiệt trong 7 ngày cuối. Còn lại: Bình thường | Các mốc 3 ngày, 7 ngày, 12 giờ và 5 °C là giả định |
 | Nhiệt độ đỉnh dự báo | Nhiệt độ cao nhất trong ngày, dự báo cho 14 ngày tới | Giả định không ai xử lý máy |
 | Tỷ lệ cảnh báo đúng | Cảnh báo cũ giao với một đợt quá nhiệt, chia tổng | Chỉ đánh giá hệ thống cũ |
 

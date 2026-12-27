@@ -67,7 +67,7 @@ Với Power BI, bấm **Refresh** sau khi chạy xong. Lần đầu trên máy k
 python -m pytest
 ```
 
-Có 42 kiểm thử cho bộ sinh dữ liệu, ETL, dự báo, bản đồ và bản web. Một kiểm thử đối chiếu các chỉ số của bản web với bản Power BI; kiểm thử này cần Node.js và được bỏ qua nếu máy chưa cài.
+Có 46 kiểm thử cho bộ sinh dữ liệu, ETL, dự báo, bản đồ và bản web. Một kiểm thử đối chiếu các chỉ số của bản web với bản Power BI; kiểm thử này cần Node.js và được bỏ qua nếu máy chưa cài.
 
 ## Cấu trúc thư mục
 

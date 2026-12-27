@@ -13,7 +13,7 @@
   ];
   const noFilters = () => ({ year: null, months: new Set(), areas: new Set(), levels: new Set(), motor: "" });
   // focus: máy vừa được bấm trên bản đồ, bảng hoặc biểu đồ. week: kỳ 7 ngày đang mở xuống từng ngày.
-  const state = { page: PAGES[0], filters: noFilters(), focus: null, week: null, tables: new Set() };
+  const state = { page: PAGES[0], filters: noFilters(), focus: null, week: null, unknown: null, tables: new Set() };
   let charts = [];
 
   /** Phạm vi hiện tại. `listed`: máy qua bộ lọc; `scope`: thêm lựa chọn bằng cách bấm; `m`: máy đang xem. */
@@ -24,11 +24,11 @@
   }
 
   /* ---- Khung thẻ và biểu đồ ---- */
-  function card(cls, title, { sub = "", legend = "", body, draw, table, after = "" }) {
-    const id = "p" + charts.length, asTable = table && state.tables.has(title);
+  function card(cls, title, { sub = "", legend = "", body, draw, table, after = "", back = "" }) {
+    const id = "p" + charts.length, key = `${state.page.id}-${cls}`, asTable = table && state.tables.has(key);
     charts.push(asTable || !draw ? null : { id, draw });
     const content = asTable ? dataTable(table()) : body || "";
-    return `<section class="card ${cls}"><header><div><h2>${esc(title)}</h2>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}</div>${table ? `<button class="tableview" type="button" data-table="${esc(title)}" aria-pressed="${!!asTable}">${asTable ? "Biểu đồ" : "Bảng số"}</button>` : ""}</header>${asTable ? "" : legend}<div class="plot ${asTable || body ? "scroll" : ""}" id="${id}">${content}</div>${after}</section>`;
+    return `<section class="card ${cls}"><header><div><h2>${esc(title)}</h2>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}</div><div class="tools">${back}${table ? `<button class="tableview" type="button" data-table="${key}" aria-pressed="${!!asTable}">${asTable ? "Biểu đồ" : "Bảng số"}</button>` : ""}</div></header>${asTable ? "" : legend}<div class="plot ${asTable || body ? "scroll" : ""}" id="${id}">${content}</div>${after}</section>`;
   }
   const dataTable = ([head, ...rows]) => `<table class="data"><thead><tr>${head.map((h, i) => `<th class="${i ? "num" : ""}" scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i ? "num" : ""}">${esc(c ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   const nothing = (s) => `<p class="empty">${esc(s)}</p>`;
@@ -43,11 +43,12 @@
   function headline(v, words, range) {
     const chip = v.focus ? `<button class="pill" type="button" data-unfocus>Bỏ chọn ${v.focus.code} ✕</button>` : "";
     const go = state.page.id !== "dong-co" && v.m ? `<a class="pill" href="#dong-co/${v.m.code}">Xem chi tiết ${v.m.code}</a>` : state.page.id === "dong-co" ? `<button class="pill" type="button" data-back>Quay lại</button>` : "";
-    return `<div class="headline">${icon("bulb")}<strong>${esc(words)}</strong><span>${esc(range + (v.focus && state.page.id === "xu-huong" ? ` | Chỉ ${v.focus.code}` : ""))}</span>${chip}${go}</div>`;
+    return `<div class="headline">${icon("bulb")}<strong>${esc((state.unknown ? `Không có máy "${state.unknown}"; đang hiện ${v.m ? v.m.code : "mọi máy"}. ` : "") + words)}</strong><span>${esc(range + (v.focus && state.page.id === "xu-huong" ? ` | Chỉ ${v.focus.code}` : ""))}</span>${chip}${go}</div>`;
   }
   function rangeText(dates) {
     const f = state.filters, months = [...f.months].sort((a, b) => a - b).map((x) => "T" + x).join(", ");
-    const when = dates ? `Đang xem: ${months || "Mọi tháng"}${f.year ? ` năm ${f.year}` : ", 2025 và 2026"}` : `Tình trạng ngày ${M.dmy(M.last)}`;
+    // Câu kết luận và thẻ luôn tính đến ngày cuối; lọc năm, tháng chỉ đổi biểu đồ, nên phải nói rõ.
+    const when = !dates ? `Tình trạng ngày ${M.dmy(M.last)}` : f.year || months ? `Kết luận và thẻ: đến ${M.dmy(M.last)} | Biểu đồ: ${[months, f.year || "2025 và 2026"].filter(Boolean).join(" năm ")}` : "Đang xem: Mọi tháng, 2025 và 2026";
     return [when, [...f.areas].join(", ") || "Mọi khu vực", [...f.levels].sort().map((k) => LEVELS[k]).join(", "), f.motor].filter(Boolean).join(" | ");
   }
   const levelLegend = () => C.legend([1, 2, 3, 4].map((k) => [C.key(k), LEVELS[k]]));
@@ -56,9 +57,9 @@
   function homePage(v) {
     const open = v.listed.filter((m) => M.level(m) <= 3).sort(M.byRisk);
     const row = (m) => {
-      const cause = M.cause7(m), [reach, why] = M.reachWords(m), late = M.dueIn(m) < 0;
-      const cells = [C.levelIcon(M.level(m), LEVELS[M.level(m)]), `<button class="rowlink" type="button">${m.code}: ${esc(m.name)}</button>`, cause == null ? "–" : esc(CAUSES[cause]),
-        esc(reach) + (why ? `<small>${esc(why)}</small>` : ""), ["Chưa có", "Đã báo", "Đã nhận", "Đang sửa"][M.step(m)]];
+      const cause = M.cause7(m), [reach, why] = M.reachWords(m), late = M.dueIn(m) < 0, waited = M.unattended(m);
+      const cells = [C.levelIcon(M.level(m), LEVELS[M.level(m)]), `<button class="rowlink" type="button">${m.code}: ${esc(m.name)}</button><small>nhóm ${m.criticality}</small>`, cause == null ? "–" : esc(CAUSES[cause]),
+        esc(reach) + (why ? `<small>${esc(why)}</small>` : ""), ["Chưa có", "Đã báo", "Đã nhận", "Đang sửa"][M.step(m)] + (waited ? `<small>chờ ${waited} ngày</small>` : "")];
       return `<tr data-motor="${m.code}" class="${v.focus === m ? "on" : ""}">${cells.map((c) => `<td>${c}</td>`).join("")}<td class="${late ? "late" : ""}">${M.dueText(m)}</td></tr>`;
     };
     const attention = open.length ? `<table><thead><tr>${["Mức", "Động cơ", "Nguyên nhân", "Chạm giới hạn", "Lệnh sửa", "Hạn sửa"].map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${open.map(row).join("")}</tbody></table>` : nothing("Không có máy cần chú ý trong phạm vi đang xem");
@@ -73,15 +74,17 @@
   /* ---- Trang 2 ---- */
   function trendPage(v) {
     const m = v.m, end = v.days[v.days.length - 1], recent = v.days.filter((d) => d > end - 95);
-    const f = state.filters, from = end - 83;
-    const start = (day) => M.last - 7 * Math.floor((M.last - day) / 7) - 6;
+    const f = state.filters, now = end === M.last;
+    const start = (day) => M.last - 7 * Math.floor((M.last - day) / 7) - 6, from = start(end) - 77;
     const daily = state.week != null && v.days.some((d) => start(d) === state.week);
     const slots = [...new Set(v.days.filter((d) => d >= from).map((d) => (daily ? d : start(d))))].filter((d) => !daily || start(d) === state.week);
     const weeks = slots.map((s) => {
-      const hours = M.causeHours(v.scope, (d) => v.inDates(d) && d >= from && (daily ? d === s : start(d) === s));
+      const hours = M.causeHours(v.scope, (d) => v.inDates(d) && (daily ? d === s : start(d) === s), "hotCauses");
       const parts = [1, 2, 4, 3, 0].filter((k) => hours.get(k)).map((k) => ({ cause: k, value: hours.get(k), color: C.CAUSE_COLOR[k] }));
       return { label: M.dm(s), parts, total: sum(parts, (p) => p.value), attrs: `data-range="${daily ? `${s},${s}` : `${s},${s + 6}`}"` + (daily ? "" : ` data-week="${s}" tabindex="0" role="button" aria-label="Kỳ từ ${M.dm(s)}, xem từng ngày"`) };
     });
+    const short = daily ? [] : slots.map((s) => [s, v.days.filter((d) => start(d) === s).length]).filter((p) => p[1] < 7);
+    const partial = short.length === 1 ? `; kỳ ${M.dm(short[0][0])} chỉ có ${short[0][1]} ngày` : short.length ? `; ${short.length} kỳ không đủ 7 ngày do bộ lọc` : "";
     const causes = [1, 2, 3, 4, 0].filter((k) => weeks.some((w) => w.parts.some((p) => p.cause === k)));
     const byMonth = {}, byBin = BINS.map(() => 0);
     for (const x of v.scope) for (const [d, bin, minutes] of x.hot) if (v.inDates(d)) { const k = `${M.yearOf[d]}-${M.monthOf[d]}`; byMonth[k] = (byMonth[k] || 0) + minutes / 60; byBin[bin] += minutes / 60; }
@@ -89,17 +92,18 @@
     const total = sum(byBin), none = "Không có giờ quá nhiệt trong phạm vi đang xem", color = { 2025: "#B8C4CF", 2026: "#2370CD" };
     const riskSub = v.scope.length && v.listed.length ? "Bấm một điểm để đổi máy" : "";
     return headline(v, M.trendHeadline(m), rangeText(true)) + cards(M.trendCards(v.scope, m)) + `<div class="grid trend">`
-      + card("ga", `Nhiệt độ đỉnh và dự báo 14 ngày${m ? `, ${m.code}: ${m.name}` : ""}`, m && recent.length ? {
-        legend: C.legend([["#B9D0EA", "Thực tế"], ["#2370CD", "Xu hướng"], ["#0D2F52", "Dự báo, khoảng 80%"], ["#B3261E", "Ngày dễ chạm nhất"]].map(([c, t]) => [C.dot(c), t])),
+      + card("ga", `Nhiệt độ đỉnh${now ? " và dự báo 14 ngày" : ""}${m ? `, ${m.code}: ${m.name}` : ""}`, m && recent.length ? {
+        legend: C.legend([["#B9D0EA", "Thực tế"], ["#2370CD", "Xu hướng"], ["#0D2F52", "Dự báo, khoảng 80%"], ["#B3261E", "Ngày dễ chạm nhất"]].slice(0, now ? 4 : 2).map(([c, t]) => [C.dot(c), t])),
         draw: (w, h) => C.temperature(w, h, { label: "Nhiệt độ đỉnh theo ngày và dự báo", M, m, days: recent, trend: true }), table: () => temperatureTable(m, recent),
       } : { body: nothing("Không có số liệu trong phạm vi đang xem") })
       + card("gb", "Giờ quá nhiệt theo tuần và nguyên nhân", causes.length ? {
-        sub: daily ? `Từng ngày của kỳ ${M.dm(state.week)}; bấm một cột để quay lại` : "12 kỳ 7 ngày cuối; bấm một cột để xem từng ngày", legend: C.legend(causes.map((k) => [C.dot(C.CAUSE_COLOR[k]), CAUSES[k]])),
-        draw: (w, h) => C.columns(w, h, { label: "Giờ quá nhiệt theo kỳ 7 ngày", bars: daily ? weeks.map((b) => ({ ...b, attrs: b.attrs + ' data-week=""' })) : weeks, stacked: true, values: true }),
+        sub: daily ? `Từng ngày của kỳ ${M.dm(state.week)}` : `${slots.length} kỳ 7 ngày cuối${partial}; bấm một cột để xem từng ngày`,
+        back: daily ? `<button class="tableview" type="button" data-week="">← Về các kỳ</button>` : "", legend: C.legend(causes.map((k) => [C.dot(C.CAUSE_COLOR[k]), CAUSES[k]])),
+        draw: (w, h) => C.columns(w, h, { label: "Giờ quá nhiệt theo kỳ 7 ngày", bars: weeks, stacked: true, values: true }),
         table: () => [[daily ? "Ngày" : "Kỳ từ", ...causes.map((k) => CAUSES[k]), "Tổng (giờ)"], ...weeks.map((b) => [b.label, ...causes.map((k) => fmt((b.parts.find((p) => p.cause === k) || { value: 0 }).value, 1)), fmt(b.total, 1)])],
       } : { body: nothing("Không có giờ quá nhiệt trong 12 kỳ 7 ngày cuối") })
       + card("gc", "Mùa vụ theo tháng, so cùng kỳ", total ? {
-        sub: "Giờ quá nhiệt; năm 2026 mới có đến tháng 11", legend: C.legend(years.map((y) => [C.dot(color[y]), String(y)])),
+        sub: "Giờ quá nhiệt" + (years.includes(2026) && months.includes(12) ? "; năm 2026 mới có đến tháng 11" : ""), legend: C.legend(years.map((y) => [C.dot(color[y]), String(y)])),
         draw: (w, h) => C.columns(w, h, { label: "Giờ quá nhiệt theo tháng", bars: months.map((k) => ({ label: "T" + k, attrs: `data-month="${k}"`, parts: years.map((y) => ({ value: byMonth[`${y}-${k}`] || 0, color: color[y] })) })) }),
         table: () => [["Tháng", ...years.map((y) => `${y} (giờ)`)], ...months.map((k) => ["T" + k, ...years.map((y) => (y === 2026 && k === 12 ? "chưa có" : fmt(byMonth[`${y}-${k}`] || 0, 1)))])],
       } : { body: nothing(none) })
@@ -125,9 +129,9 @@
     if (!m) return top;
     const end = days[days.length - 1], recent = days.filter((d) => d > end - 90 && m.cooling[d] != null);
     const repairs = m.events.filter((e) => e[1] === "Sửa chữa" && v.inDates(e[0])).map((e) => e[0]), events = m.events.filter((e) => v.inDates(e[0]));
-    const heat = (e) => (e[1] === "Báo sớm" || e[4] == null ? null : e[4]), shade = (t) => (t == null ? "" : t >= m.limit ? "#F0A8A2" : t >= m.critical ? "#F9D5D1" : "#FDF0EE");
+    const heat = (e) => (e[1] === "Báo sớm" || e[4] == null ? null : e[4]), shade = (t, day) => { const [, , critical, limit] = M.limitsAt(m, day); return t == null ? "" : t >= limit ? "#F0A8A2" : t >= critical ? "#F9D5D1" : "#FDF0EE"; };
     const detail = (e) => (e[1] === "Báo sớm" && e[2] === "Không chạm giới hạn" ? `Dự tính ${fmt(e[4])} °C, chưa tới` : e[2]);
-    const log = `<table class="data"><thead><tr><th scope="col">Bắt đầu</th><th scope="col">Sự kiện</th><th scope="col">Chi tiết</th><th class="num" scope="col">Giờ</th><th class="num" scope="col">°C</th></tr></thead><tbody>${events.map((e) => `<tr><td>${M.dmy(e[0])}</td><td>${esc(e[1])}</td><td class="wrap">${esc(detail(e))}</td><td class="num">${fmt(e[3], 1)}</td><td class="num" style="background:${shade(heat(e))}">${fmt(heat(e), 1)}</td></tr>`).join("")}</tbody></table>`;
+    const log = `<table class="data"><thead><tr><th scope="col">Bắt đầu</th><th scope="col">Sự kiện</th><th scope="col">Chi tiết</th><th class="num" scope="col">Giờ</th><th class="num" scope="col">°C</th></tr></thead><tbody>${events.map((e) => `<tr><td>${M.dmy(e[0])}</td><td>${esc(e[1])}</td><td class="wrap">${esc(detail(e))}</td><td class="num">${fmt(e[3], 1)}</td><td class="num" style="background:${shade(heat(e), e[0])}">${fmt(heat(e), 1)}</td></tr>`).join("")}</tbody></table>`;
     return top + `<div class="grid motor"><section class="card ga"><h2>Hồ sơ động cơ</h2><dl class="facts">${M.profile(m).map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join("")}</dl></section>`
       + card("gb", "Lịch sử nhiệt độ đỉnh, sửa chữa và dự báo", days.length ? {
         sub: "°C, theo ngày", legend: C.legend([[C.dot("#2370CD"), "Thực tế"], ['<svg viewBox="-8 -9 16 16"><path d="M0-8L7.5 5H-7.5Z" fill="#0D2F52"/></svg>', "Sửa chữa"], [C.dot("#0D2F52"), "Dự báo, khoảng 80%"]]),
@@ -135,7 +139,7 @@
       } : { body: nothing("Không có số liệu trong phạm vi đang xem") })
       + card("gc", "Dấu hiệu chẩn đoán", m.signs.length ? {
         sub: "% so với ngưỡng chẩn đoán (vạch vàng), 7 ngày cuối", draw: (w, h) => C.signs(w, h, { label: "Bốn dấu hiệu so với ngưỡng", rows: m.signs }),
-        table: () => [["Dấu hiệu", "Giá trị", "Ngưỡng", "%"], ...m.signs.map((s) => [s[0], `${fmt(s[1], 2)} ${s[2]}`, `${fmt(s[3], 2)} ${s[2]}`, fmt(s[4] * 100)])],
+        table: () => [["Dấu hiệu", "Giá trị", "Ngưỡng", "%"], ...m.signs.map((s) => [s[0], C.signValue(s[1], s[2]), C.signValue(s[3], s[2]), fmt(s[4] * 100)])],
       } : { body: nothing("Máy không chạy trong 7 ngày cuối") })
       + card("gd", "Độ nóng hơn môi trường theo tải", m.loads.length ? {
         sub: "Mỗi điểm là 4 giờ; đối chứng: 60 đến 31 ngày trước", legend: C.legend([[C.dot("#2370CD"), "Bảy ngày cuối"], [C.dot("#A9B5C1"), "Đối chứng"]]),
@@ -149,18 +153,20 @@
 
   /* ---- Chú thích khi rê chuột ---- */
   function motorTip(code) {
-    const m = M.byCode.get(code), days = []; for (let d = M.last - 94; d <= M.last; d++) days.push(d);
-    return `<b>${esc(`${m.code}: ${m.name}`)}</b>Mức: ${LEVELS[M.level(m)]} | Giới hạn: ${esc(M.reachText(m))}<br>Quá nhiệt 7 ngày cuối: ${fmt(M.hotHours([m], M.last - 6, M.last))} giờ<br>${esc(M.decision(m))}${C.temperature(270, 90, { label: "Nhiệt độ 95 ngày cuối và dự báo", M, m, days, trend: true, compact: true })}`;
+    const m = M.byCode.get(code), [reach, why] = M.reachWords(m), days = []; for (let d = M.last - 94; d <= M.last; d++) days.push(d);
+    return `<b>${esc(`${m.code}: ${m.name}`)}</b>Mức: ${LEVELS[M.level(m)]} | Nhóm ${m.criticality}<br>Chạm giới hạn: ${esc(lower(reach) + (why ? ` (${why})` : ""))}<br>Quá nhiệt 7 ngày cuối: ${fmt(M.hotHours([m], M.last - 6, M.last))} giờ<br>${esc(M.decision(m))}${C.temperature(270, 90, { label: "Nhiệt độ 95 ngày cuối và dự báo", M, m, days, trend: true, compact: true })}`;
   }
   function rangeTip(title, inRange) {
     const list = view().scope, days = view().days.filter(inRange), ok = new Set(days);
-    const hours = (m) => sum(m.hot, (h) => (ok.has(h[0]) ? h[2] : 0)) / 60, total = sum(list, hours), top = M.topCause(list, (d) => ok.has(d));
+    const hours = (m) => sum(m.hot, (h) => (ok.has(h[0]) ? h[2] : 0)) / 60, top = M.topCause(list, (d) => ok.has(d), "hotCauses");
+    const hot = list.map((m) => [m.code, hours(m)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]), total = sum(hot, (x) => x[1]);
+    const most = hot.length > 1 ? `<br>Nhiều nhất: ${hot.slice(0, 3).map(([code, h]) => `${code} ${fmt(h)} giờ`).join(", ")}` : "";
     let warm = 0, count = 0; for (const m of list) for (const d of days) if (m.ambient[d] != null) { warm += m.ambient[d]; count++; }
-    return `<b>${esc(title)}</b>${fmt(total)} giờ quá nhiệt, ${list.filter((m) => hours(m) > 0).length} động cơ<br>${top ? `Nguyên nhân chính: ${lower(CAUSES[top.cause])} (${fmt(top.share * 100)}%)` : "Không có đợt mới bắt đầu"}<br>Môi trường: ${count ? fmt(warm / count) : "–"} °C | Cảnh báo cũ: ${fmt(sum(list, (m) => sum(m.legacy, (l) => (ok.has(l[0]) ? l[1] : 0))))}`;
+    return `<b>${esc(title)}</b>${fmt(total)} giờ quá nhiệt, ${hot.length === 1 ? hot[0][0] : `${hot.length} động cơ`}${most}<br>${top ? `Nguyên nhân chính: ${lower(CAUSES[top.cause])} (${fmt(top.share * 100)}%)` : "Không có máy quá nhiệt"}<br>Môi trường: ${count ? fmt(warm / count) : "–"} °C | Cảnh báo cũ: ${fmt(sum(list, (m) => sum(m.legacy, (l) => (ok.has(l[0]) ? l[1] : 0))))}`;
   }
   function tipFor(el) {
     const d = el.dataset;
-    if (d.range) { const [a, b] = d.range.split(",").map(Number); return rangeTip(a === b ? M.dmy(a) : `Từ ${M.dm(a)} đến ${M.dmy(b)}`, (x) => x >= a && x <= b); }
+    if (d.range) { const [from, to] = d.range.split(",").map(Number), seen = view().days.filter((x) => x >= from && x <= to), a = seen[0], b = seen[seen.length - 1]; return rangeTip(a === b ? M.dmy(a) : `Từ ${M.dm(a)} đến ${M.dmy(b)}`, (x) => x >= a && x <= b); }
     if (d.month) return ["2025", "2026"].filter((y) => (!state.filters.year || state.filters.year === +y) && !(y === "2026" && d.month === "12")).map((y) => rangeTip(`Tháng ${d.month}/${y}`, (x) => M.monthOf[x] === +d.month && M.yearOf[x] === +y)).join("<br>");
     if (d.motor) return motorTip(d.motor);
     const [first, ...rest] = d.tip.split("\n");
@@ -182,55 +188,77 @@
     const check = (name, value, label) => `<label><input type="checkbox" name="${name}" value="${esc(value)}">${esc(label)}</label>`;
     $("filters").innerHTML = `<header><h2>Bộ lọc</h2><button type="button" data-close title="Thu gọn"><img src="web/icons/angle-double-left-0d2f52.svg" alt="Thu gọn bộ lọc"></button></header>
       <label class="field"><span>Năm</span><select name="year"><option value="">Tất cả</option><option>2025</option><option>2026</option></select></label>
-      <fieldset><legend>Tháng</legend><div class="checks months">${[...Array(12).keys()].map((i) => check("months", i + 1, "T" + (i + 1))).join("")}</div></fieldset>
+      <fieldset><legend>Tháng</legend><div class="checks months">${[...Array(12).keys()].map((i) => check("months", i + 1, "T" + (i + 1))).join("")}</div>
+        <p class="hint">Năm và tháng chỉ đổi biểu đồ lịch sử ở trang 2 và 3. Trang chủ, câu kết luận và thẻ luôn tính đến ${M.dmy(M.last)}.</p></fieldset>
       <fieldset><legend>Khu vực</legend><div class="checks">${[...new Set(M.motors.map((m) => m.area))].sort((a, b) => a.localeCompare(b, "vi")).map((a) => check("areas", a, a)).join("")}</div></fieldset>
       <fieldset><legend>Mức cảnh báo</legend><div class="checks">${[1, 2, 3, 4].map((k) => check("levels", k, LEVELS[k])).join("")}</div></fieldset>
-      <label class="field"><span>Động cơ</span><select name="motor"><option value="">Tất cả</option>${M.motors.map((m) => `<option value="${m.code}">${m.code}: ${esc(m.name)}</option>`).join("")}</select></label>
+      <label class="field"><span>Động cơ</span><select name="motor"></select></label>
       <button class="primary" type="button" data-clear>Xóa mọi bộ lọc</button>`;
   }
+  /** Danh sách động cơ chỉ còn máy khớp khu vực và mức; máy đang chọn mà không khớp thì bỏ chọn, để không ra trang trống. */
+  function syncMotors() {
+    const f = state.filters, fits = M.filterMotors({ ...f, motor: "" }), has = (code) => fits.some((m) => m.code === code);
+    if (!has(f.motor)) f.motor = "";
+    if (f.motor || !has(state.focus)) state.focus = null;
+    const select = $("filters").querySelector("[name=motor]");
+    select.innerHTML = `<option value="">Tất cả (${fits.length})</option>` + fits.map((m) => `<option value="${m.code}">${m.code}: ${esc(m.name)}</option>`).join("");
+    select.value = f.motor;
+  }
+  function resetFilters() { $("filters").reset(); state.filters = noFilters(); syncMotors(); }
   function readFilters() {
     const form = new FormData($("filters")), all = (k, f = (x) => x) => new Set(form.getAll(k).map(f));
     state.filters = { year: +form.get("year") || null, months: all("months", Number), areas: all("areas"), levels: all("levels", Number), motor: form.get("motor") };
-    if (state.filters.motor) state.focus = null;
+    syncMotors();
   }
   function openFilters(open) {
-    $("filters").hidden = !open; $("open").setAttribute("aria-expanded", open);
+    $("filters").hidden = !open; document.body.classList.toggle("filtering", open); hideTip(); drawCharts(); $("open").setAttribute("aria-expanded", open);
     (open ? $("filters").querySelector("select") : $("open")).focus();
   }
-  function clearAll() { $("filters").reset(); state.filters = noFilters(); state.focus = state.week = null; render(); }
+  function clearAll() { state.focus = state.week = null; resetFilters(); render(); }
 
   /* ---- Vẽ trang và sự kiện ---- */
   function render() {
     const v = view(); charts = []; hideTip();
-    const title = state.page.title(v.m), held = document.activeElement && document.activeElement.closest("[data-motor],[data-table]");
-    const again = held && (held.dataset.motor ? `[data-motor="${held.dataset.motor}"]` : null);
+    const title = state.page.title(v.m), held = document.activeElement && $("main").contains(document.activeElement) && document.activeElement.closest("[data-motor],[data-table],[data-week]");
+    const again = held && (held.dataset.motor ? `[data-motor="${held.dataset.motor}"][tabindex], [data-motor="${held.dataset.motor}"] button` : held.dataset.table ? `[data-table="${held.dataset.table}"]` : "[data-week]");
+    const f = state.filters, used = [f.year, f.months.size, f.areas.size, f.levels.size, f.motor].filter(Boolean).length;
+    $("used").textContent = used; $("used").hidden = !used; $("open").title = used ? `Mở bộ lọc, đang dùng ${used}` : "Mở bộ lọc";
     $("title").textContent = title; document.title = title + " | Cảnh báo nhiệt độ động cơ";
     $("nav").innerHTML = PAGES.map((p) => `<a href="#${p.id}" ${p === state.page ? 'aria-current="page"' : ""}>${icon(p.icon, "4fc3f7")}${p.nav}</a>`).join("");
     $("main").innerHTML = v.days.length ? state.page.render(v) : headline(v, "Không có ngày nào khớp bộ lọc; bấm Xóa bộ lọc", rangeText(true));
     $("pageno").textContent = `Trang ${PAGES.indexOf(state.page) + 1}/3`;
     drawCharts();
-    if (again) { const el = $("main").querySelector(`${again}[tabindex], ${again} button`); if (el) el.focus({ preventScroll: true }); }
+    if (again) { const el = $("main").querySelector(again); if (el) el.focus({ preventScroll: true }); }
   }
   function route() {
     const [id, code] = location.hash.slice(1).split("/");
     if (id === "main") return;
     state.page = PAGES.find((p) => p.id === id) || PAGES[0];
+    state.unknown = code && !M.byCode.has(code) ? code.slice(0, 12) : null;
     if (M.byCode.has(code)) {
+      if (!M.filterMotors(state.filters).some((m) => m.code === code)) resetFilters();
       state.focus = code;
-      if (!view().focus) { $("filters").reset(); state.filters = noFilters(); }
     }
     render(); scrollTo(0, 0);
   }
   function act(e) {
     const hit = (s) => e.target.closest(s), t = hit("[data-table]"), week = hit("[data-week]"), motor = hit("[data-motor]");
+    if (!(t || week || motor || hit("[data-unfocus],[data-back]"))) return showTip(e); // chạm trên điện thoại không có rê chuột
     if (t) { state.tables[state.tables.has(t.dataset.table) ? "delete" : "add"](t.dataset.table); render(); }
-    else if (hit("[data-unfocus]")) { state.focus = null; if (location.hash.includes("/")) history.replaceState(null, "", "#" + state.page.id); render(); }
-    else if (hit("[data-back]")) { if (history.length > 1) history.back(); else location.hash = "trang-chu"; }
+    else if (hit("[data-unfocus]")) { state.focus = null; if (location.hash.includes("/")) history.replaceState(history.state, "", "#" + state.page.id); render(); }
+    else if (hit("[data-back]")) { if (history.state.depth) history.back(); else location.hash = "trang-chu"; }
     else if (week) { state.week = week.dataset.week === "" ? null : +week.dataset.week; render(); }
     else if (motor) { state.focus = state.focus === motor.dataset.motor ? null : motor.dataset.motor; render(); }
   }
 
-  drawFilters();
+  // Số bước đã đi trong dashboard, để "Quay lại" không đưa người mở thẳng liên kết ra khỏi trang.
+  let depth = 0;
+  function mark() {
+    if (history.state && history.state.depth != null) depth = history.state.depth;
+    else history.replaceState({ depth }, "");
+  }
+
+  drawFilters(); syncMotors(); mark();
   $("source").textContent = `Dữ liệu đến ${M.dmy(M.last)} | ${window.DATA.reporting}/${M.motors.length} máy có số đo | Dữ liệu mô phỏng | Nhiệt độ: °C`;
   $("credit").textContent = `Nguồn: dữ liệu mô phỏng ${M.motors.length} động cơ, ${M.dmy(0)} đến ${M.dmy(M.last)} | Mặt bằng, tọa độ và GPS là giả định | Biểu tượng: UIcons by Flaticon`;
   $("open").addEventListener("click", () => openFilters($("filters").hidden));
@@ -244,7 +272,7 @@
   $("main").addEventListener("pointermove", showTip); $("main").addEventListener("pointerleave", hideTip);
   $("main").addEventListener("focusin", showTip); $("main").addEventListener("focusout", hideTip);
   addEventListener("scroll", hideTip, { passive: true });
-  addEventListener("hashchange", route);
+  addEventListener("hashchange", () => { if (!history.state) depth++; mark(); route(); });
   let wait; addEventListener("resize", () => { clearTimeout(wait); wait = setTimeout(drawCharts, 120); });
   route();
 })();

@@ -1,7 +1,7 @@
 """Gộp các tệp Parquet thành một tệp JavaScript cho bản web tĩnh.
 
 Tệp là `window.DATA = {...}` thay vì JSON để mở được index.html ngay từ ổ đĩa, không cần máy chủ.
-Module chỉ gộp và làm gọn; các độ đo được tính trong web/app.js, theo đúng DAX của bản Power BI.
+Module chỉ gộp và làm gọn; các độ đo được tính trong web/metrics.js, theo đúng DAX của bản Power BI.
 """
 from __future__ import annotations
 
@@ -23,6 +23,15 @@ _QUERIES = {
     # [ngày, khung 4 giờ, phút quá nhiệt], chỉ gồm khung có quá nhiệt.
     "hot": """SELECT motor_code, day, hour_key // 4, sum(warning_minutes + critical_minutes)::INTEGER AS minutes
         FROM hour GROUP BY ALL HAVING minutes > 0 ORDER BY ALL""",
+    # [ngày, nguyên nhân, phút quá nhiệt]. Mỗi giờ quá nhiệt thuộc đúng một đợt, vì các đợt cách nhau hơn 60 phút;
+    # nhờ vậy đợt kéo qua đêm được chia đúng ngày, và tổng theo nguyên nhân bằng tổng của "hot".
+    "hotCauses": """SELECT h.motor_code, h.day, e.cause_key, sum(h.warning_minutes + h.critical_minutes)::INTEGER
+        FROM hour h JOIN dim_date d USING (date_key) JOIN episode e ON e.motor_code = h.motor_code
+            AND d.full_date + to_hours(h.hour_key) BETWEEN date_trunc('hour', e.started_at) AND e.ended_at - INTERVAL 1 SECOND
+        WHERE h.warning_minutes + h.critical_minutes > 0 GROUP BY ALL ORDER BY ALL""",
+    # [từ ngày, cảnh báo, nguy hiểm, giới hạn]; có nhiều dòng khi máy được quấn lại sang cấp cách điện khác.
+    "limits": """SELECT motor_code, greatest(date_diff('day', (SELECT min(full_date) FROM dim_date), min(valid_from)::DATE), 0) AS since, warning_c, critical_c, limit_c
+        FROM dim_motor GROUP BY motor_code, warning_c, critical_c, limit_c ORDER BY motor_code, since""",
     "legacy": """SELECT motor_code, day, count(*) FROM fact_legacy_alert JOIN motor USING (motor_key) JOIN day USING (date_key)
         GROUP BY ALL ORDER BY ALL""",
     # [ngày bắt đầu, nguyên nhân, phút quá nhiệt, có chạm giới hạn]
@@ -52,6 +61,7 @@ def _connect(paths: ProjectPaths) -> duckdb.DuckDBPyConnection:
         db.execute(f"CREATE VIEW {table} AS SELECT * FROM '{source}'")
     db.execute("CREATE TABLE motor AS SELECT motor_key, motor_code FROM dim_motor")
     db.execute("CREATE TABLE day AS SELECT date_key, date_diff('day', min(full_date) OVER (), full_date)::INTEGER AS day FROM dim_date")
+    db.execute("CREATE TABLE episode AS SELECT motor_code, cause_key, started_at, ended_at FROM fact_overheat_episode JOIN motor USING (motor_key)")
     db.execute("CREATE TABLE hour AS SELECT * FROM fact_motor_hour JOIN motor USING (motor_key) JOIN day USING (date_key)")
     return db
 
@@ -101,7 +111,7 @@ def _add_weeks(db: duckdb.DuckDBPyConnection, motors: dict[str, dict[str, Any]])
 
 
 def _add_status(db: duckdb.DuckDBPyConnection, motors: dict[str, dict[str, Any]]) -> None:
-    """`status[0]` là cuối ngày cuối, `status[1]` là 7 ngày trước đó."""
+    """`status[0]` là cuối ngày cuối, `status[1]` là 7 ngày trước đó. `serious`: số ngày liền tới ngày cuối ở mức Cao hoặc Khẩn cấp."""
     for motor in motors.values():
         motor["status"] = [None, None]
     for row in _records(db, """
@@ -110,6 +120,10 @@ def _add_status(db: duckdb.DuckDBPyConnection, motors: dict[str, dict[str, Any]]
             FROM fact_motor_status JOIN motor USING (motor_key) JOIN day USING (date_key)
             WHERE (SELECT max(day) FROM day) - day IN (0, 7)"""):
         motors[row.pop("motor_code")]["status"][row.pop("week")] = row
+    for code, days in db.execute("""
+            SELECT motor_code, (SELECT max(day) FROM day) - coalesce(max(day) FILTER (alert_level > 2), -1)
+            FROM fact_motor_status JOIN motor USING (motor_key) JOIN day USING (date_key) GROUP BY ALL""").fetchall():
+        motors[code]["serious"] = days
 
 
 def build_web_data(paths: ProjectPaths) -> dict[str, Any]:

@@ -9,6 +9,8 @@ Tài liệu đặt 30 câu hỏi mà người dùng thật và người phản b
 
 Phát hiện quan trọng nhất: **dự báo theo ngày không thấy trước quá tải đột ngột.** Trong 35 lần máy chạm giới hạn, 28 lần do quá tải, và chỉ 6 trong 28 lần đó có mức Cao hoặc Khẩn cấp trong 7 ngày trước. Bản v4 không nói điều này; bản v5 nói ngay trên trang chủ.
 
+Phần 3 là vòng phản biện thứ hai, làm bằng cách thao tác thật trên bản web. Lỗi nặng nhất: biểu đồ theo ngày có thể ghi một máy nóng 46,7 giờ trong một ngày, và lịch sử của DC-02 dùng sai ngưỡng. Cả hai đã sửa.
+
 Mọi câu hỏi do nhóm tự đặt theo vai trò giả định, chưa phải từ phỏng vấn. Dữ liệu là mô phỏng.
 
 ## 1. Ba mươi câu hỏi phản biện
@@ -101,7 +103,79 @@ Mỗi đề xuất được cân nhắc theo ba câu: có đổi quyết định
 3. **Thêm giá dừng máy và giá sửa** (câu 19) để quản đốc so được chi phí.
 4. **Gửi cảnh báo quá tải trong ngày** (câu 22, 30). Báo cáo xem theo ngày không kịp cho lỗi xảy ra trong khoảng một giờ.
 
-## 3. Cách tính
+## 3. Phản biện vòng hai: thao tác thật trên bản web
+
+Vòng này không đặt câu hỏi trên giấy mà điều khiển trình duyệt: mở và đổi bộ lọc, bấm cột, rê chuột, dùng phím, chạm trên màn hình điện thoại, mở thẳng liên kết. Mọi lỗi dưới đây đều tái hiện được trước khi sửa.
+
+### Nghiệp vụ
+
+| Phản biện | Bằng chứng | Quyết định |
+|---|---|---|
+| Dashboard nói máy nào nguy hiểm nhưng không nói việc đã bị bỏ lâu chưa | DC-22 ở mức Cao từ 21/11, sau 10 ngày vẫn chưa có lệnh sửa. Trong 28 lệnh sửa mở sau khi máy lên mức Cao, trung vị chờ là 4 ngày, lâu nhất 20 ngày | Đã sửa: bảng ghi "chờ 10 ngày" |
+| Không thấy máy có quan trọng với dây chuyền không | DC-15 và DC-22 thuộc nhóm A, DC-28 thuộc nhóm C, nhưng chỉ trang 3 ghi điều này | Đã sửa: bảng và chú thích ghi nhóm. Thứ tự ưu tiên chưa đổi, vì cách cân nhóm với nhiệt độ là việc của kỹ sư |
+| "Dừng DC-15" có phải lệnh dừng không? | DC-15 là truyền động lò. Dashboard chỉ biết nhiệt độ, không biết kế hoạch sản xuất. Thời gian dừng 9–11 giờ chưa gồm làm nguội và sấy lại lò | Còn mở: cần trưởng ca và phòng sản xuất duyệt câu chữ |
+| Chưa dừng được thì làm gì? | Theo mô hình nhiệt của dự án, giữ tải DC-15 dưới khoảng 79% (hiện trung bình 86%) thì đỉnh về dưới 130 °C | Chưa đưa lên màn hình: mô hình này cũng chính là mô hình sinh dữ liệu, nên phép tính khớp không chứng minh được gì cho máy thật |
+| Định nghĩa mức trong tài liệu thiếu điều kiện | Mã còn hai điều kiện: đang tăng đột ngột, và từng cách giới hạn dưới 5 °C | Đã sửa tài liệu 01 và 03 |
+| Yêu cầu F6 ghi "thẻ tỷ lệ cảnh báo đúng", nhưng trang chủ không có thẻ này | Bốn thẻ trang chủ không có thẻ nào về cảnh báo cũ | Đã sửa tài liệu: đáp ứng một phần. Không thêm thẻ, vì trưởng ca không cần nó để hành động |
+
+### Kiến trúc
+
+| Phản biện | Đánh giá |
+|---|---|
+| Hai bản dashboard, hai bộ công thức (DAX và JavaScript) | Rủi ro lớn nhất về lâu dài: sửa một bên mà quên bên kia. Kiểm thử chỉ so 12 thẻ và 3 câu kết luận của trạng thái mặc định, không so khi có bộ lọc. Nếu phát triển tiếp, nên tính sẵn các chỉ số trong kho hoặc giữ một bản |
+| Lược đồ sao giữ đúng lịch sử, nhưng bản web làm mất lịch sử | Bản web chỉ xuất ngưỡng hiện tại của DC-02. **Đã sửa**: xuất ngưỡng theo thời gian |
+| Dữ liệu nằm công khai trên GitHub Pages | Chấp nhận được vì là mô phỏng. Có dữ liệu thật thì **không** dùng cách này: trang không có đăng nhập |
+| Nạp mỗi ngày một lần | Đủ cho tắc làm mát (tiến triển nhiều ngày), không đủ cho quá tải (khoảng một giờ). Cần luồng cảnh báo riêng, xem tài liệu 02b, phần 7 |
+
+### Bộ lọc
+
+| Lỗi | Sửa |
+|---|---|
+| Lọc năm 2025 thì dòng phạm vi ghi "Đang xem: năm 2025", nhưng câu kết luận và bốn thẻ vẫn là tháng 11/2026 | Ghi tách: "Kết luận và thẻ: đến 30/11/2026, Biểu đồ: 2025". Menu lọc cũng giải thích điều này |
+| Chọn DC-15 rồi lọc khu Đóng bao thì ra trang trống | Danh sách động cơ chỉ còn máy khớp khu vực và mức; lựa chọn không khớp được bỏ |
+| Máy đang chọn bị bộ lọc loại ra thì biến mất, rồi tự hiện lại khi bỏ lọc | Bỏ chọn hẳn |
+| Menu mở che câu kết luận và thẻ "Động cơ khẩn cấp" | Menu đẩy nội dung sang phải khi cửa sổ rộng từ 1280 px |
+| Menu đóng thì không biết đang lọc hay không | Nút lọc hiện số bộ lọc đang dùng |
+
+### Khoan xuống và khoan sang trang
+
+| Lỗi | Sửa |
+|---|---|
+| Khoan xuống ngày: cột tính cả đợt vào ngày bắt đầu, chú thích tính theo ngày thật. 11 trong 84 ngày lệch nhau từ nửa giờ, nhiều nhất 23 giờ; trong toàn bộ dữ liệu có ngày một máy "nóng" 46,7 giờ | Chia giờ nóng vào đúng ngày. Mỗi giờ nóng thuộc đúng một đợt nên phép chia là chính xác |
+| Tiêu đề "12 kỳ 7 ngày" nhưng lọc năm 2025 hiện 13 cột, hai cột đầu cuối thiếu ngày | Đúng 12 kỳ; dòng phụ ghi kỳ nào thiếu ngày |
+| Quay lên bằng cách bấm lại một cột bất kỳ; phím không làm được | Nút **Về các kỳ**, dùng được bằng phím |
+| Mở thẳng liên kết tới một máy rồi bấm **Quay lại** thì ra khỏi dashboard | Về trang chủ |
+| Liên kết sai mã, ví dụ DC-99, lặng lẽ hiện DC-15 | Báo "Không có máy DC-99" |
+
+### Chú thích khi rê chuột
+
+| Lỗi | Sửa |
+|---|---|
+| "3 động cơ quá nhiệt" nhưng không nói máy nào | Ghi tên ba máy nóng nhất và số giờ |
+| Trên điện thoại, chạm vào cột không hiện gì | Chạm để hiện, chạm chỗ khác để ẩn |
+| "Giới hạn: 1 đến hơn 14 ngày" khác cách ghi trong bảng | Dùng cùng một cách ghi, kèm ngày dễ chạm nhất |
+| "Tải 120,71 %, ngưỡng 102,00 %" chính xác giả | Một chữ số thập phân; riêng nhiệt trở giữ hai chữ số vì ngưỡng là 1,15 |
+
+### Biểu đồ
+
+Lịch sử của DC-02 trước ngày quấn lại 14/09/2026 từng được vẽ với ngưỡng mới 155 và 180 °C, nên trông an toàn hơn thật. Nay vạch ngưỡng đổi bậc đúng ngày: trước đó là 130 và 155 °C.
+
+### Đã cân nhắc nhưng không làm
+
+| Đề xuất | Lý do |
+|---|---|
+| Bấm cột tháng để lọc cả trang | Biểu đồ sẽ chỉ còn một cột, mất phép so cùng kỳ. Menu lọc đã có tháng |
+| Lưu bộ lọc trong địa chỉ trang | Tiện khi chia sẻ, nhưng chưa có người dùng nào cần. Làm sau thử nghiệm với người trực |
+| Tự động thêm số phiên bản vào tệp JavaScript | Người mở trang ngay lúc đăng bản mới có thể gặp tệp cũ trong vài phút; tải lại là hết |
+
+### Bản Power BI
+
+Vòng này đọc cấu hình trong tệp, **chưa sửa và chưa thao tác** trên bản Power BI. Theo cấu hình: năm slicer đồng bộ giữa ba trang, khoan sang trang và hai trang chú thích đã được thiết lập. Hai điểm cần sửa bằng Power BI Desktop:
+
+1. Biểu đồ theo tuần vẫn dùng độ đo "Giờ theo đợt 12 kỳ", nên nhiều khả năng lệch theo ngày như bản web trước khi sửa.
+2. Dòng "Đang xem" cần tách phạm vi của thẻ và của biểu đồ.
+
+## 4. Cách tính
 
 - **Lần chạm giới hạn:** ngày có biên nhiệt dưới 0 mà 14 ngày trước đó không chạm, từ 17/01/2025 đến 30/11/2026. Nguyên nhân lấy từ đợt quá nhiệt của ngày đó. Ngoài 28 lần quá tải và 5 lần tắc làm mát còn 1 lần mòn ổ bi và 1 lần chưa xác định.
 - **Báo trước:** máy có mức Cao hoặc Khẩn cấp ít nhất một ngày trong 7 ngày trước.
