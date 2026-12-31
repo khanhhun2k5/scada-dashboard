@@ -6,6 +6,8 @@
   const n = (x) => +x.toFixed(2);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+  const tip = (rows) => `data-tip="${esc(JSON.stringify(rows.filter((r) => r[1] != null && r[1] !== "")))}"`;
+
   const svg = (w, h, label, body) => `<svg width="${n(w)}" height="${n(h)}" viewBox="0 0 ${n(w)} ${n(h)}" role="group" aria-label="${esc(label)}">${body}</svg>`;
   const text = (x, y, s, attrs = "") => `<text x="${n(x)}" y="${n(y)}" ${attrs.includes("class") ? "" : 'class="axis"'} ${attrs}>${esc(s)}</text>`;
   const line = (x1, y1, x2, y2, color, extra = "") => `<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="${color}" ${extra}/>`;
@@ -42,12 +44,12 @@
         if (stacked) base += p.value;
         const height = Math.max(0, y0 - y1 - (stacked && k < last && y0 - y1 > 4 ? 1.5 : 0)), r = !stacked || k === last ? Math.min(3, height, each / 2) : 0;
         const cut = stacked ? 0 : b.parts.length > 1 ? 1 : 0, ww = Math.max(1, each - cut);
-        return height ? `<path d="M${n(x0)} ${n(y0)}V${n(y0 - height + r)}q0 ${-r} ${r} ${-r}h${n(ww - 2 * r)}q${r} 0 ${r} ${r}V${n(y0)}Z" fill="${p.color}"/>` : "";
+        return height ? `<path d="M${n(x0)} ${n(y0)}V${n(y0 - height + r)}q0 ${-r} ${r} ${-r}h${n(ww - 2 * r)}q${r} 0 ${r} ${r}V${n(y0)}Z" fill="${p.color}" ${p.tip ? tip(p.tip) : ""}/>` : "";
       }).join("");
       const total = stacked ? b.total : b.parts[0].value;
-      return `<g class="bar" ${b.attrs || ""}><rect x="${n(left + band * i)}" y="0" width="${n(band)}" height="${n(h)}" fill="transparent"/>${marks}`
+      return `<g class="bar${b.dim ? " dim" : ""}" ${b.attrs || ""}><rect x="${n(left + band * i)}" y="0" width="${n(band)}" height="${n(h)}" fill="transparent"/>${marks}`
         + (values && total > 0 && band > 24 ? text(x + width / 2, y(total) - 5, fmt(total), 'class="value" text-anchor="middle"') : "")
-        + ((bars.length - 1 - i) % every === 0 ? text(x + width / 2, h - 6, b.label, 'text-anchor="middle"') : "") + "</g>";
+        + ((bars.length - 1 - i) % every === 0 ? text(Math.min(x + width / 2, w - 16), h - 6, b.label, 'text-anchor="middle"') : "") + "</g>";
     }).join("");
     return svg(w, h, label, grid(ticks(max), y, left, w) + body);
   }
@@ -95,9 +97,10 @@
       if (m.peak[k] != null) s += `<path transform="translate(${n(x(d))} ${n(y(m.peak[k]))})" d="M0-8L7.5 5H-7.5Z" fill="#0D2F52" stroke="#fff"/>`;
     }
     s += timeAxis(M, days[0], end, x, h - 6, w - left - right);
-    const wide = (x(end) - x(days[0])) / (end - days[0] || 1), strip = (d, t) => `<g class="hit" data-tip="${esc(t)}"><rect x="${n(x(d) - wide / 2)}" y="${top}" width="${n(Math.max(wide, 1))}" height="${n(h - bottom - top)}"/>${line(x(d), top, x(d), h - bottom, "#5B6673")}</g>`;
-    s += days.map((d) => strip(d, `${M.dmy(d)}\n` + (m.peak[d] == null ? "Máy nghỉ" : `Nóng nhất ${fmt(m.peak[d], 1)} °C`) + (trend && m.trend[d] != null ? `\nXu hướng ${fmt(m.trend[d], 1)} °C` : "") + (repairs.includes(d) ? "\nSửa chữa" : ""))).join("");
-    s += ahead.slice(1).map((f) => strip(M.last + f[0], `${M.dmy(M.last + f[0])}, dự báo\n${fmt(f[1])} °C\nCó thể từ ${fmt(f[2])} đến ${fmt(f[3])} °C`)).join("");
+    const wide = (x(end) - x(days[0])) / (end - days[0] || 1), strip = (d, rows) => `<g class="hit" ${tip(rows)}><rect x="${n(x(d) - wide / 2)}" y="${top}" width="${n(Math.max(wide, 1))}" height="${n(h - bottom - top)}"/>${line(x(d), top, x(d), h - bottom, "#5B6673")}</g>`;
+    const degrees = (v, digits) => (v == null ? null : `${fmt(v, digits)} °C`);
+    s += days.filter((d) => m.peak[d] != null || (trend && m.trend[d] != null) || repairs.includes(d)).map((d) => strip(d, [["Ngày", M.dmy(d)], ["Đo mỗi ngày", degrees(m.peak[d], 1), trend ? "#B9D0EA" : "#2370CD"], ["Xu hướng", trend ? degrees(m.trend[d], 1) : null, "#2370CD"], ["Việc sửa", repairs.includes(d) ? "Sửa chữa" : null]])).join("");
+    s += ahead.slice(1).map((f) => strip(M.last + f[0], [["Ngày", M.dmy(M.last + f[0])], ["Dự báo", degrees(f[1]), "#0D2F52"], ["Thấp nhất", degrees(f[2])], ["Cao nhất", degrees(f[3])]])).join("");
     return svg(w, h, label, s);
   }
 
@@ -116,7 +119,7 @@
     const left = 104, right = 46, max = Math.max(1.35, ...rows.map((r) => r[4])), x = scale(0, max, left, w - right), band = (h - 8) / Math.max(4, rows.length);
     return svg(w, h, label, line(x(1), 2, x(1), h - 2, "#E09600", 'stroke-width="2"') + rows.map(([name, value, unit, threshold, ratio], i) => {
       const y = 4 + band * i, bar = Math.min(26, band * .62), y0 = y + (band - bar) / 2, len = x(ratio) - left;
-      return `<g class="bar" data-tip="${esc(`${name}\n${signValue(value, unit)}, ngưỡng ${signValue(threshold, unit)}`)}"><rect x="0" y="${n(y)}" width="${n(w)}" height="${n(band)}" fill="transparent"/><path d="M${left} ${n(y0)}h${n(Math.max(0, len - 3))}q3 0 3 3v${n(bar - 6)}q0 3-3 3H${left}Z" fill="${ratio >= 1 ? "#B3261E" : "#7FA8D6"}"/>`
+      return `<g class="bar" ${tip([["Dấu hiệu", name], ["Đo được", signValue(value, unit)], ["Cho phép", signValue(threshold, unit)], ["So với mức cho phép", fmt(ratio * 100) + "%"]])}><rect x="0" y="${n(y)}" width="${n(w)}" height="${n(band)}" fill="transparent"/><path d="M${left} ${n(y0)}h${n(Math.max(0, len - 3))}q3 0 3 3v${n(bar - 6)}q0 3-3 3H${left}Z" fill="${ratio >= 1 ? "#B3261E" : "#7FA8D6"}"/>`
         + text(left - 8, y + band / 2 + 4, name, 'text-anchor="end"') + text(x(ratio) + 7, y + band / 2 + 4, fmt(ratio * 100) + "%", 'class="value" stroke="#fff" stroke-width="4" paint-order="stroke"') + "</g>";
     }).join(""));
   }

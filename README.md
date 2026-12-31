@@ -37,11 +37,15 @@ Dashboard cho biết **máy nào đang quá nóng, vì sao, cần làm gì và b
 ### Cách dùng bản web
 
 - **Chọn máy:** bấm một máy trên bản đồ hoặc trong bảng để xem riêng máy đó; bấm lần nữa để bỏ chọn.
+- **Mở chi tiết một máy (drill-through):** bấm chuột phải vào máy, chọn **Drill through**, rồi chọn trang Dự báo hoặc Từng máy. Cách khác: chọn máy rồi bấm **Xem chi tiết**. Nút **Quay lại** đưa về trang trước.
 - **Bộ lọc:** lọc theo năm, tháng, khu vực, mức và máy, dùng chung cho cả ba trang. Năm và tháng chỉ đổi các biểu đồ.
-- **Xem từng ngày:** ở trang Dự báo, bấm một cột tuần.
+- **Xem từng ngày (drill-down):** ở trang Dự báo, rê chuột vào biểu đồ lý do quá nóng, bấm **↓** rồi bấm một cột tuần. Bấm **⇊** để xem mọi ngày, **↑** để về các tuần.
+- **Chú thích (tooltip):** rê chuột vào cột, đường hoặc máy để xem số liệu.
 - **Bảng số:** xem số liệu của biểu đồ; bấm tiêu đề cột để sắp xếp.
 - **In:** mỗi trang vừa một tờ A4 ngang.
 - **Điện thoại:** các thẻ xếp thành một hoặc hai cột; vuốt ngang để xem cả bản đồ.
+
+Ba thao tác drill-down, drill-through và tooltip trên web làm theo cách hoạt động của Power BI, nên có thể dựng lại trong Power BI.
 
 Bản Power BI cũng có ba trang với cùng số liệu, nhưng dùng thuật ngữ chuyên môn và nhiều biểu đồ hơn.
 

@@ -210,8 +210,18 @@ Bản web dành cho người không chuyên: cùng số liệu với bản Power
 | Nút lọc khi thu gọn | Chỉ có biểu tượng | Biểu tượng kèm chữ |
 | Bản đồ trên điện thoại | Chưa có bố cục | Phóng to, vuốt ngang; tự cuộn tới máy đang xem |
 | Chân trang | Nguồn dữ liệu, nguồn biểu tượng, số trang | Chỉ nguồn biểu tượng |
-| Khoan xuống ngày | Mũi tên xuống đôi ở góc biểu đồ | Bấm một cột; bấm **Về các tuần** để quay lên |
 | Menu lọc | Che phần bên trái | Đẩy nội dung sang phải khi cửa sổ rộng từ 1280 px; nút lọc ghi số bộ lọc đang dùng |
+
+**Tương tác theo khuôn Power BI.** Ba thao tác của bản web chỉ dùng những gì Power BI làm được, để có thể dựng lại y hệt [4]–[6].
+
+| Thao tác | Trên bản web | Cách dựng trong Power BI |
+|---|---|---|
+| Drill-down | Ba nút ở góc biểu đồ: ↑ lên một cấp, ↓ bật chế độ drill, ⇊ sang cấp tiếp theo. Bấm chuột phải vào cột cũng có các lệnh này | Phân cấp Tuần > Ngày trên trục X; tắt nút Expand all |
+| Bấm cột khi chưa bật ↓ | Chỉ làm nổi cột đó | Edit interactions: None với các biểu đồ khác |
+| Drill-through | Bấm chuột phải vào máy, chọn Drill through, rồi chọn trang | Đặt mã động cơ vào ô Drill through của hai trang Dự báo và Từng máy |
+| Nút Xem chi tiết | Mờ cho tới khi chọn đúng một máy | Nút có Action là Drill through |
+| Tooltip của biểu đồ | Từng dòng gồm tên trường và giá trị | Tooltip mặc định, thêm measure vào ô Tooltips |
+| Tooltip của máy | Trang nhỏ 320 × 240, không bấm được bên trong | Trang ẩn loại Tooltip |
 
 ## 9. Trước và sau
 
@@ -242,3 +252,9 @@ Mời 5 người trực, mỗi người 10 phút, dùng cả hai bản theo th�
 [2] OpenStax, *Psychology 2e*, 2020.
 
 [3] C. N. Knaflic, *Storytelling with Data*, 2015. Số trang in trên tài liệu.
+
+[4] Microsoft Learn, *Drill mode in Power BI*, <https://learn.microsoft.com/en-us/power-bi/consumer/end-user-drill>.
+
+[5] Microsoft Learn, *Drillthrough in Power BI reports*, <https://learn.microsoft.com/en-us/power-bi/create-reports/desktop-drillthrough>.
+
+[6] Microsoft Learn, *Report page tooltips*, <https://learn.microsoft.com/en-us/power-bi/create-reports/desktop-tooltips>.
