@@ -1,7 +1,7 @@
 (function (root) {
   "use strict";
   const LEVELS = ["", "Khẩn cấp", "Cao", "Theo dõi", "Bình thường"];
-  const RED = "#B3261E", GREEN = "#1B7F5C", GRAY = "#5B6673", NAVY = "#0D2F52", AMBER_TEXT = "#8A5A00";
+  const RED = "#C62828", GREEN = "#1B7F5C", GRAY = "#5B6673", NAVY = "#0D2F52", AMBER_TEXT = "#9A4B00";
   const PLAIN_CAUSES = [["Chưa rõ", "Kiểm tra tại chỗ"], ["Chạy quá tải", "Giảm tải, kiểm tra lượng liệu vào"], ["Điện không đều", "Kiểm tra nguồn điện, siết lại đầu dây"],
     ["Vòng bi mòn", "Thay vòng bi, bôi trơn lại"], ["Tắc gió làm mát", "Vệ sinh đường gió và quạt"]];
   const PLAIN_WORDS = { "Siết lại đầu cực, cân bằng pha": "Siết lại đầu dây điện", "Thay ổ bi và bôi trơn lại": "Thay vòng bi, bôi trơn lại", "Không chạm giới hạn": "Không tới giới hạn",

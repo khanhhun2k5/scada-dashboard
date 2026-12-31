@@ -37,7 +37,7 @@ Dashboard cho biết **máy nào đang quá nóng, vì sao, cần làm gì và b
 ### Cách dùng bản web
 
 - **Lọc chéo:** bấm một máy, cột, thanh, điểm trên đường, dòng trong bảng hoặc mục chú giải có màu mức hay lý do; câu kết luận, các thẻ và biểu đồ khác trên trang đổi theo. Phần đang chọn được tô đậm. Bấm lần nữa hoặc bấm **✕** để bỏ chọn.
-- **Mở chi tiết một máy (drill-through):** bấm chuột phải vào máy, chọn **Drill through**, rồi chọn trang Dự báo hoặc Từng máy. Cách khác: chọn máy rồi bấm **Xem chi tiết**. Nút **Quay lại** đưa về trang trước.
+- **Mở chi tiết một máy (drill-through):** bấm chuột phải vào máy, chọn **Drill through**, rồi chọn trang Dự báo hoặc Từng máy. Cách khác: chọn máy rồi bấm **Xem chi tiết**. Nút mũi tên **←** trên dải tiêu đề đưa về trang trước.
 - **Bộ lọc:** lọc theo năm, tháng, khu vực, mức và máy, dùng chung cho cả ba trang. Năm và tháng chỉ đổi các biểu đồ.
 - **Xem từng ngày (drill-down):** ở trang Dự báo, rê chuột vào biểu đồ lý do quá nóng, bấm **↓** rồi bấm một cột tuần. Bấm **⇊** để xem mọi ngày, **↑** để về các tuần.
 - **Chú thích (tooltip):** rê chuột vào cột, đường hoặc máy để xem số liệu.

@@ -62,8 +62,7 @@
     const chip = (v.focus ? `<button class="pill" type="button" data-unfocus title="Bỏ chọn">Đang chọn ${v.focus.code} ✕</button>` : "")
       + (v.sel ? `<button class="pill" type="button" data-unselect title="Bỏ chọn">Đang chọn: ${esc(selectionName(v.sel))} ✕</button>` : "");
     const one = v.focus || (state.filters.motor ? v.m : null), home = state.page.id === "trang-chu";
-    const go = (state.page.id === "dong-co" ? "" : one ? `<a class="pill strong" href="#dong-co/${one.code}">Xem chi tiết ${one.code}</a>` : `<button class="pill" type="button" disabled>${home ? "Chọn" : "Lọc"} một máy để xem chi tiết</button>`)
-      + (home ? "" : `<button class="pill" type="button" data-back>Quay lại</button>`);
+    const go = state.page.id === "dong-co" ? "" : one ? `<a class="pill strong" href="#dong-co/${one.code}">Xem chi tiết ${one.code}</a>` : `<button class="pill" type="button" disabled>${home ? "Chọn" : "Lọc"} một máy để xem chi tiết</button>`;
     return `<div class="headline">${icon("bulb")}<strong>${esc((state.unknown ? `Không có máy "${state.unknown}"; đang hiện ${v.m ? v.m.code : "mọi máy"}. ` : "") + words)}</strong><span>${esc(range)}</span>${chip}${go}</div>`;
   }
   function rangeText(dates) {
@@ -89,7 +88,7 @@
     const words = focus ? M.focusHeadline(focus) : M.homeHeadline(base, sel ? "phần đang chọn" : "bộ lọc"), note = M.overloadNote(base);
     return headline(v, words, rangeText(false)) + cards(M.homeCards(base, v.m)) + `<div class="grid home">`
       + card("map", "Vị trí các máy", { legend: C.legend([1, 2, 3, 4].map((k) => [C.key(k), LEVELS[k], pick({ level: k }), sel && sel.level && sel.level !== k])), at: v.m ? v.m.x / 480 : 0, after: `<p class="swipe">Vuốt ngang để xem cả nhà máy</p>`,
-        draw: () => C.siteMap({ M, motors: v.listed, m: v.m, plan: window.DATA.plan, faded: (o) => active && !base.includes(o) }),
+        draw: (w, h) => C.siteMap({ k: matchMedia("(max-width: 720px)").matches ? 1 : Math.min(1.75, Math.max(.9, (h / w) * (480 / 280))), M, motors: v.listed, m: v.m, plan: window.DATA.plan, faded: (o) => active && !base.includes(o) }),
         table: () => [["Máy", "Mức", "Vị trí", "Ô", "Từ xưởng (m)"], ...[...v.listed].sort(M.byRisk).map((m) => line([`${m.code}: ${m.name}`, LEVELS[M.level(m)], m.building, m.grid, m.walk], `data-motor="${m.code}" tabindex="0"`, active && !base.includes(m)))] })
       + card("attention", "Danh sách máy cần chú ý", { sub: open.length ? "Bấm một máy để lọc cả trang, bấm chuột phải để xem chi tiết" : "", body: attention, after: note && `<p class="warn">${esc(note)}</p>` })
       + `<section class="card route"><header><h2>${v.m ? `Đường đi tới ${v.m.code}` : "Đường đi tới máy"}</h2></header>${v.m ? facts(M.location(v.m)) : nothing("Chưa có máy nào")}</section>`
@@ -273,7 +272,7 @@
     const places = state.drawn === state.page ? [...$("main").querySelectorAll(".plot.scroll")].map((p) => [`#${p.id}.scroll`, p.scrollTop]) : []; state.drawn = state.page;
     const f = state.filters, used = [f.year, f.months.size, f.areas.size, f.levels.size, f.motor].filter(Boolean).length;
     $("used").textContent = used; $("used").hidden = !used; $("open").title = used ? `Mở bộ lọc, đang dùng ${used}` : "Mở bộ lọc";
-    $("title").textContent = title; document.title = title + " | Nhiệt độ động cơ";
+    $("title").textContent = title; $("back").hidden = state.page === PAGES[0]; document.title = title + " | Nhiệt độ động cơ";
     $("nav").innerHTML = PAGES.map((p) => `<a href="#${p.id}" ${p === state.page ? 'aria-current="page"' : ""}>${icon(p.icon, "4fc3f7")}${p.nav}</a>`).join("");
     $("main").innerHTML = v.days.length ? state.page.render(v) : headline(v, "Không có ngày nào khớp bộ lọc", rangeText(true));
     drawCharts(); sortTables();
@@ -299,14 +298,13 @@
     if (hit("[data-sort]")) return toggleSort(hit("[data-sort]"));
     if (hit("[data-drill]")) return drill(hit("[data-drill]").dataset.drill);
     if (hit("[data-unselect]")) { state.sel = null; return render(); }
-    if (!(t || chosen || motor || hit("[data-unfocus],[data-back]"))) {
+    if (!(t || chosen || motor || hit("[data-unfocus]"))) {
       if (!hit(".plot") || hit("table") || !(state.sel || (state.page === PAGES[0] && state.focus))) return showTip(e);
       state.sel = null; if (state.page === PAGES[0]) state.focus = null;
       return render();
     }
     if (t) { state.tables[state.tables.has(t.dataset.table) ? "delete" : "add"](t.dataset.table); render(); }
     else if (hit("[data-unfocus]")) { state.focus = null; if (location.hash.includes("/")) history.replaceState(history.state, "", "#" + state.page.id); render(); }
-    else if (hit("[data-back]")) { if (history.state.depth) history.back(); else location.hash = "trang-chu"; }
     else if (chosen) {
       const slot = hit("[data-slot]"), next = JSON.parse(chosen.dataset.pick);
       if (slot && state.drill.on && $("main").querySelector("[data-drill=next]:not(:disabled)")) return drill("down", +slot.dataset.slot);
@@ -328,6 +326,7 @@
   $("source").textContent = `Dữ liệu mô phỏng ${M.motors.length} máy, đến ${M.dmy(M.last)}` + (window.DATA.reporting < M.motors.length ? `; ${M.motors.length - window.DATA.reporting} máy mất số đo` : "");
   $("open").addEventListener("click", () => openFilters($("filters").hidden));
   $("clear").addEventListener("click", clearAll);
+  $("back").addEventListener("click", () => { if (history.state.depth) history.back(); else location.hash = "trang-chu"; });
   $("filters").addEventListener("change", () => { readFilters(); render(); });
   $("filters").addEventListener("submit", (e) => e.preventDefault());
   $("filters").addEventListener("click", (e) => { if (e.target.closest("[data-close]")) openFilters(false); if (e.target.closest("[data-clear]")) clearAll(); });

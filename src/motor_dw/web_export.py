@@ -13,6 +13,11 @@ TABLES = (
     "fact_motor_outlook", "fact_motor_status", "fact_motor_sign", "fact_motor_event",
 )
 
+_WEB_PLAN_COLORS = {
+    "#EEF2F6": "#E1E9F0", "#D5DDE6": "#B4C1CE", "#E3E9EF": "#C9D5E0", "#9AAABB": "#5F7890",
+    "#DCE3EA": "#D2DCE6", "#5B6B7B": "#40536A", "#33475B": "#1B3148",
+}
+
 _QUERIES = {
     "hot": """SELECT motor_code, day, hour_key // 4, sum(warning_minutes + critical_minutes)::INTEGER AS minutes
         FROM hour GROUP BY ALL HAVING minutes > 0 ORDER BY ALL""",
@@ -100,6 +105,13 @@ def _add_status(db: duckdb.DuckDBPyConnection, motors: dict[str, dict[str, Any]]
         motors[code]["serious"] = days
 
 
+def _web_plan() -> str:
+    plan = plan_shapes()
+    for old, new in _WEB_PLAN_COLORS.items():
+        plan = plan.replace(old, new)
+    return plan
+
+
 def build_web_data(paths: ProjectPaths) -> dict[str, Any]:
     with _connect(paths) as db:
         motors = _motors(db)
@@ -115,7 +127,7 @@ def build_web_data(paths: ProjectPaths) -> dict[str, Any]:
         causes = db.execute("SELECT cause_name, recommended_action FROM dim_cause ORDER BY cause_key").fetchall()
     return {
         "first": first, "days": days, "reporting": reporting, "causes": causes, "motors": list(motors.values()),
-        "plan": plan_shapes(),
+        "plan": _web_plan(),
     }
 
 

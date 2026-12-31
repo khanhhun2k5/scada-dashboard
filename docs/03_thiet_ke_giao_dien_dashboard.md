@@ -207,6 +207,9 @@ Bản web dành cho người không chuyên: cùng số liệu với bản Power
 | Mũi tên xấu đi | Đỏ | Xanh đậm; đỏ chỉ dành cho con số nguy hiểm |
 | Màu "Quá tải" | Vàng `#E09600` | Tím `#6A3FB5`, để không lẫn với mức Cao |
 | Màu "Lệch pha điện áp" | Giữ như cũ | Xanh ngọc `#1A9BA8`. Màu xanh dương cũ của bản web khó phân biệt với màu tím (ΔE 4,9) và trùng màu mức Theo dõi. Bốn màu nguyên nhân nay cách nhau ít nhất ΔE 10,1 với người mù màu |
+| Màu bốn mức cảnh báo | Đỏ, vàng cam, xanh dương, xám | Đỏ `#C62828`, cam `#F07C00`, vàng `#F5C400`, xanh lá `#4C9A6A`; mỗi mức cần chú ý có thêm hình riêng (tam giác, thoi, tròn lớn) và nhãn mã máy |
+| Bản đồ | Tỉ lệ cố định | Giãn theo chiều cao để kín khung, chữ và biểu tượng không méo; đường đi màu xanh dương |
+| Nút quay lại | Trong trang | Mũi tên trên dải tiêu đề, có ở trang Dự báo và Từng máy |
 | Nút lọc khi thu gọn | Chỉ có biểu tượng | Biểu tượng kèm chữ |
 | Bản đồ trên điện thoại | Chưa có bố cục | Phóng to, vuốt ngang; tự cuộn tới máy đang xem |
 | Chân trang | Nguồn dữ liệu, nguồn biểu tượng, số trang | Chỉ nguồn biểu tượng |
