@@ -194,7 +194,7 @@ Bản web dành cho người không chuyên: cùng số liệu với bản Power
 | Điểm khác | Bản Power BI | Bản web |
 |---|---|---|
 | Cách mở | Cần Power BI Desktop | Trình duyệt bất kỳ, gửi được liên kết tới từng máy |
-| Tên trang | Điều hành cảnh báo nhiệt độ; Xu hướng, mùa vụ và dự báo; Chi tiết động cơ | Máy nào đang quá nóng?; Sắp tới sẽ ra sao?; tên của máy |
+| Tên trang | Điều hành cảnh báo nhiệt độ; Xu hướng, mùa vụ và dự báo; Chi tiết động cơ | Cảnh báo nhiệt độ động cơ; Xu hướng và dự báo nhiệt độ động cơ; Chi tiết động cơ |
 | Thuật ngữ | Quá nhiệt, tắc làm mát, mòn ổ bi, lệch pha điện áp, chỉ số nhiệt trở 1,5 | Quá nóng, tắc gió làm mát, vòng bi mòn, điện không đều, nóng hơn lúc máy còn tốt 48% |
 | Ngày tới giới hạn | Khoảng, ví dụ 1–14+ | Ngày dễ xảy ra nhất và ngày sớm nhất |
 | Biểu đồ chỉ có ở một bản | Vị trí rủi ro, độ nóng theo tải, chỉ số nhiệt trở, hình phóng to vị trí | Không có |
@@ -212,12 +212,14 @@ Bản web dành cho người không chuyên: cùng số liệu với bản Power
 | Chân trang | Nguồn dữ liệu, nguồn biểu tượng, số trang | Chỉ nguồn biểu tượng |
 | Menu lọc | Che phần bên trái | Đẩy nội dung sang phải khi cửa sổ rộng từ 1280 px; nút lọc ghi số bộ lọc đang dùng |
 
-**Tương tác theo khuôn Power BI.** Ba thao tác của bản web chỉ dùng những gì Power BI làm được, để có thể dựng lại y hệt [4]–[6].
+**Tương tác theo khuôn Power BI.** Các thao tác của bản web chỉ dùng những gì Power BI làm được, để có thể dựng lại y hệt [4]–[6].
 
 | Thao tác | Trên bản web | Cách dựng trong Power BI |
 |---|---|---|
 | Drill-down | Ba nút ở góc biểu đồ: ↑ lên một cấp, ↓ bật chế độ drill, ⇊ sang cấp tiếp theo. Bấm chuột phải vào cột cũng có các lệnh này | Phân cấp Tuần > Ngày trên trục X; tắt nút Expand all |
-| Bấm cột khi chưa bật ↓ | Chỉ làm nổi cột đó | Edit interactions: None với các biểu đồ khác |
+| Lọc chéo | Bấm máy, khu vực, mức, tuần, tháng, khung giờ, lý do, ngày hoặc dòng nhật ký; cả trang đổi theo, phần đang chọn tô đậm | Edit interactions: Highlight cho biểu đồ cột, Filter cho thẻ, bảng và biểu đồ đường |
+| Vùng xanh trên đường nhiệt độ | Đánh dấu những ngày đang chọn, vẫn giữ các ngày xung quanh | Bảng ngày riêng cho trục X, thêm measure đánh dấu ngày đang chọn |
+| Máy trên biểu đồ nhiệt độ | Tự chuyển sang máy nóng nhiều giờ nhất trong phần đang chọn | Measure dùng TOPN |
 | Drill-through | Bấm chuột phải vào máy, chọn Drill through, rồi chọn trang | Đặt mã động cơ vào ô Drill through của hai trang Dự báo và Từng máy |
 | Nút Xem chi tiết | Mờ cho tới khi chọn đúng một máy | Nút có Action là Drill through |
 | Tooltip của biểu đồ | Từng dòng gồm tên trường và giá trị | Tooltip mặc định, thêm measure vào ô Tooltips |

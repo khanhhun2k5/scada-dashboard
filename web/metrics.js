@@ -109,11 +109,18 @@
     const codes = (list, most) => (list.length <= most ? list.map((m) => m.code).join(", ") : null);
     const EMPTY = "Không có máy nào khớp bộ lọc";
 
-    function homeHeadline(list) {
-      const hidden = motors.filter((m) => level(m) === 1 && !list.includes(m));
-      return conclusion(list) + (hidden.length ? `; ngoài bộ lọc còn ${codes(hidden, 3) || hidden.length + " máy"} khẩn cấp` : "");
+    const SIGN_CAUSE = { "Tải": 1, "Lệch pha điện áp": 2, "Độ rung": 3, "Nhiệt trở": 4 };
+    const eventCause = (e) => data.causes.findIndex((c) => c[0] === e[2] || c[1] === e[2]);
+    function focusHeadline(m) {
+      const s = motorHeadline(m), named = s.startsWith(LEVELS[level(m)] + ":");
+      return m.code + (named ? ", mức " : ": ") + lower(s) + urgentElsewhere([m], "phần đang chọn");
     }
-    function conclusion(list) {
+    const homeHeadline = (list, place = "bộ lọc") => conclusion(list, place) + urgentElsewhere(list, place);
+    function urgentElsewhere(list, place) {
+      const hidden = motors.filter((m) => level(m) === 1 && !list.includes(m));
+      return (hidden.length ? `; ngoài ${place} còn ${codes(hidden, 3) || hidden.length + " máy"} khẩn cấp` : "");
+    }
+    function conclusion(list, place) {
       if (!list.length) return EMPTY;
       const urgent = list.filter((m) => level(m) === 1), high = list.filter((m) => level(m) === 2);
       const waiting = [...urgent, ...high].filter((m) => step(m) === 0);
@@ -124,7 +131,7 @@
         const what = lower(action(late ? [late] : urgent));
         return (what.startsWith("giảm tải") ? `Xử lý ${who} ngay: ${what}` : `Dừng ${who} để ${what}`) + (late ? `, đã trễ ${-dueIn(late)} ngày` : "") + order;
       }
-      return high.length ? `Lên lịch sửa ${high.length} máy${order}` : list.length < motors.length ? "Không có máy khẩn cấp trong bộ lọc" : "Không có máy khẩn cấp";
+      return high.length ? `Lên lịch sửa ${high.length} máy${order}` : list.length < motors.length ? `Không có máy khẩn cấp trong ${place}` : "Không có máy khẩn cấp";
     }
     function trendHeadline(m) {
       if (!m) return EMPTY;
@@ -157,41 +164,42 @@
       const waiting = serious.filter((x) => step(x) < 3), late = serious.filter((x) => dueIn(x) < 0).length, none = serious.filter((x) => step(x) === 0);
       const up = urgentChange(list), now = hotHours(list, last - 6, last);
       return [
-        { icon: "triangle-warning", title: "Máy khẩn cấp", value: fmt(urgent), color: urgent ? RED : NAVY, change: up, note: up.note },
+        { icon: "triangle-warning", title: "Số máy khẩn cấp", value: fmt(urgent), color: urgent ? RED : NAVY, change: up, note: up.note },
         { icon: "temperature-high", title: "Số giờ quá nóng, 7 ngày qua", value: fmt(now), color: NAVY, change: change(now, hotHours(list, last - 13, last - 7), { relative: true }), note: WEEK },
-        marginCard(m, `${m ? m.code : "Máy"} còn cách giới hạn`),
-        { icon: "list-check", title: "Máy chờ sửa", value: fmt(waiting.length), color: NAVY,
+        marginCard(m, `Khoảng cách tới giới hạn${m ? ", " + m.code : ""}`),
+        { icon: "list-check", title: "Số máy chờ sửa", value: fmt(waiting.length), color: NAVY,
           change: { text: late ? `${late} trễ hạn` : waiting.length ? "Chưa trễ" : "Không có việc", color: late ? NAVY : GRAY },
           note: none.length ? `${codes(none, 1) || none.length + " máy"} chưa giao việc` : waiting.length ? "đã giao việc hết" : "" },
       ];
     }
-    function trendCards(list, m) {
+    const pickedCard = (p) => ({ icon: "fire-flame-simple", title: "Số giờ quá nóng, phần đang chọn", value: fmt(p.hours), color: NAVY, change: { text: p.total ? fmt((100 * p.hours) / p.total) + "%" : "0%", color: NAVY }, note: `của tổng ${fmt(p.total)} giờ` });
+    function trendCards(list, m, picked) {
       const rising = list.filter((x) => x.status[0].rising).length, before = list.filter((x) => x.status[1].rising).length;
       const now = hotHours(list, last - 29, last);
       const yearAgo = Math.round((Date.UTC(yearOf[last] - 1, monthOf[last] - 1, date(last).getUTCDate()) - start) / DAY_MS);
       const then = hotHours(list, yearAgo - 29, yearAgo);
       const peak = m && Math.max(...m.forecast.map((f) => f[1])), d = m && reachDay(m), early = m ? m.status[0].earliest : null, sudden = m && suddenHeat(m);
       return [
-        { icon: "heat", title: "Máy đang nóng dần", value: fmt(rising), color: NAVY, change: change(rising, before, { unit: " máy" }), note: WEEK },
-        { icon: "chart-line-up", title: `${m ? m.code : "Máy"} nóng nhất, 14 ngày tới`, value: m ? fmt(peak) + "°" : "–", color: NAVY,
+        picked ? { icon: "heat", title: "Số máy quá nóng, phần đang chọn", value: fmt(picked.motors), color: NAVY, change: { text: `trên ${list.length}`, color: NAVY }, note: "máy đang xem" } : { icon: "heat", title: "Số máy đang nóng dần", value: fmt(rising), color: NAVY, change: change(rising, before, { unit: " máy" }), note: WEEK },
+        { icon: "chart-line-up", title: `Đỉnh nhiệt 14 ngày tới${m ? ", " + m.code : ""}`, value: m ? fmt(peak) + "°" : "–", color: NAVY,
           change: m ? change(peak, m.forecast[0][1], { unit: "°", noise: 4 }) : null, note: "so với hiện tại" },
-        { icon: "fire-flame-simple", title: "Số giờ quá nóng, 30 ngày qua", value: fmt(now), color: NAVY, change: change(now, then, { unit: " giờ" }), note: `năm ngoái: ${fmt(then)} giờ` },
-        { icon: "calendar-days", title: `${m ? m.code : "Máy"} tới giới hạn sau khoảng`, value: !m ? "–" : d != null ? `${d} ngày` : early != null ? `${early}+ ngày` : sudden ? "?" : "> 14 ngày",
+        picked ? pickedCard(picked) : { icon: "fire-flame-simple", title: "Số giờ quá nóng, 30 ngày qua", value: fmt(now), color: NAVY, change: change(now, then, { unit: " giờ" }), note: `năm ngoái: ${fmt(then)} giờ` },
+        { icon: "calendar-days", title: `Thời gian tới giới hạn${m ? ", " + m.code : ""}`, value: !m ? "–" : d != null ? `${d} ngày` : early != null ? `${early}+ ngày` : sudden ? "?" : "> 14 ngày",
           color: m && (early != null || d != null) ? RED : sudden ? AMBER_TEXT : GREEN,
           change: early != null && d != null ? { text: "Sớm nhất", color: NAVY } : early == null && d == null && sudden ? { text: "Do quá tải", color: AMBER_TEXT } : null,
           note: early != null && d != null ? (early === 0 ? "hôm nay" : `${early} ngày`) : "không đoán trước được" },
       ];
     }
-    function motorCards(m) {
+    function motorCards(m, picked) {
       const [now, before] = m ? m.weeks : [[], []], hours = m && hotHours([m], last - 6, last);
       const extra = (x) => Math.max(0, round((x - 1) * 100));
       const of = (i, opts) => (m ? change(now[i], before[i], opts) : null);
       return [
-        { icon: "temperature-high", title: "Nóng nhất, 7 ngày qua", value: m ? fmt(now[0], 1) + "°" : "–", color: NAVY, change: of(0, { digits: 1, unit: "°" }), note: WEEK },
-        marginCard(m, "Còn cách giới hạn"),
-        { icon: "heat", title: "Nóng hơn lúc máy còn tốt", value: m && now[2] != null ? extra(now[2]) + "%" : "–", color: NAVY,
+        { icon: "temperature-high", title: "Nhiệt độ cao nhất, 7 ngày qua", value: m ? fmt(now[0], 1) + "°" : "–", color: NAVY, change: of(0, { digits: 1, unit: "°" }), note: WEEK },
+        marginCard(m, "Khoảng cách tới giới hạn"),
+        { icon: "heat", title: "Mức nóng thêm so với lúc máy tốt", value: m && now[2] != null ? extra(now[2]) + "%" : "–", color: NAVY,
           change: m && now[2] != null && before[2] != null ? { ...change(extra(now[2]), extra(before[2])), text: extra(now[2]) === extra(before[2]) ? "Không đổi" : `${now[2] > before[2] ? "▲" : "▼"} từ ${extra(before[2])}%` } : null, note: WEEK },
-        { icon: "fire-flame-simple", title: "Số giờ quá nóng, 7 ngày qua", value: m ? fmt(hours) : "–", color: NAVY, change: m ? change(hours, hotHours([m], last - 13, last - 7), { unit: " giờ" }) : null, note: WEEK },
+        picked ? pickedCard(picked) : { icon: "fire-flame-simple", title: "Số giờ quá nóng, 7 ngày qua", value: m ? fmt(hours) : "–", color: NAVY, change: m ? change(hours, hotHours([m], last - 13, last - 7), { unit: " giờ" }) : null, note: WEEK },
       ];
     }
 
@@ -213,13 +221,13 @@
       const repairs = m.events.filter((e) => e[1] === "Sửa chữa");
       return [
         ["Khu vực", m.area], ["Công suất", `${m.kw} kW`], ["Giới hạn nhiệt", `${m.limit} °C`], ["Đã dùng", `${yearOf[last] - m.installed} năm`],
-        ["Đã sửa", repairs.length ? `${repairs.length} lần, gần nhất ${dmy(repairs[0][0])}` : "Chưa lần nào"], ["Tới giới hạn sau", reachWords(m)[0]],
+        ["Đã sửa", repairs.length ? `${repairs.length} lần, gần nhất ${dmy(repairs[0][0])}` : "Chưa lần nào"], ["Thời gian tới giới hạn", reachWords(m)[0]],
       ];
     }
 
     return {
       data, motors, byCode, last, date, dm, dmy, yearOf, monthOf, hotHours, level, margin, byRisk, causeHours, topCause, cause7, suddenHeat, step, dueIn, dueText,
-      decision, reachDay, reachWords, plain, causes: PLAIN_CAUSES.map((c) => c[0]), limitsAt, unattended, filterMotors, inDates, filterDays, homeHeadline, trendHeadline, motorHeadline, homeCards, trendCards, motorCards, overloadNote, location, profile,
+      decision, reachDay, reachWords, plain, causes: PLAIN_CAUSES.map((c) => c[0]), limitsAt, unattended, filterMotors, inDates, filterDays, homeHeadline, focusHeadline, trendHeadline, motorHeadline, eventCause, SIGN_CAUSE, homeCards, trendCards, motorCards, overloadNote, location, profile,
     };
   }
 

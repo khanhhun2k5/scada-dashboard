@@ -35,12 +35,13 @@ def test_web_totals_match_warehouse(web, warehouse):
 
 def test_web_hot_time_is_split_by_real_day(web):
     for motor in web["motors"]:
-        by_day, by_cause = {}, {}
-        for day, _, minutes in motor["hot"]:
+        by_day, by_bin, by_cause = {}, {}, {}
+        for day, part, minutes in motor["hot"]:
             by_day[day] = by_day.get(day, 0) + minutes
-        for day, _, minutes in motor["hotCauses"]:
-            by_cause[day] = by_cause.get(day, 0) + minutes
-        assert by_cause == by_day
+            by_bin[day, part] = minutes
+        for day, _, minutes, part in motor["hotCauses"]:
+            by_cause[day, part] = by_cause.get((day, part), 0) + minutes
+        assert by_cause == by_bin
         assert max(by_day.values(), default=0) <= 24 * 60
 
 

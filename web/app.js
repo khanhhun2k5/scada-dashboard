@@ -6,18 +6,18 @@
   const icon = (name, tone = "2370cd") => `<img src="web/icons/${name}-${tone}.svg" alt="">`;
 
   const PAGES = [
-    { id: "trang-chu", nav: "Trang chủ", icon: "house-chimney", title: () => "Máy nào đang quá nóng?", render: homePage },
-    { id: "xu-huong", nav: "Dự báo", icon: "chart-line-up", title: () => "Sắp tới sẽ ra sao?", render: trendPage },
-    { id: "dong-co", nav: "Từng máy", icon: "engine", title: (m) => (m ? `${m.code}: ${m.name}` : "Từng máy"), render: motorPage },
+    { id: "trang-chu", nav: "Trang chủ", icon: "house-chimney", title: () => "Cảnh báo nhiệt độ động cơ", render: homePage },
+    { id: "xu-huong", nav: "Dự báo", icon: "chart-line-up", title: () => "Xu hướng và dự báo nhiệt độ động cơ", render: trendPage },
+    { id: "dong-co", nav: "Từng máy", icon: "engine", title: (m) => (m ? `Chi tiết động cơ ${m.code}, ${m.name}` : "Chi tiết động cơ"), render: motorPage },
   ];
   const noFilters = () => ({ year: null, months: new Set(), areas: new Set(), levels: new Set(), motor: "" });
-  const state = { page: PAGES[0], filters: noFilters(), focus: null, pick: null, drill: { on: false, level: 0, week: null }, mark: null, unknown: null, tables: new Set(), sorts: {} };
+  const state = { page: PAGES[0], filters: noFilters(), focus: null, pick: null, drill: { on: false, level: 0, week: null }, sel: null, focusSrc: "", unknown: null, tables: new Set(), sorts: {} };
   let charts = [];
 
   function view() {
     const listed = M.filterMotors(state.filters), focus = listed.find((m) => m.code === state.focus) || null;
-    const scope = focus ? [focus] : listed;
-    return { listed, focus, scope, m: focus || [...listed].sort(M.byRisk)[0] || null, days: M.filterDays(state.filters), inDates: M.inDates(state.filters) };
+    const scope = focus ? [focus] : listed, sel = state.sel, base = focus || !sel ? scope : listed.filter((m) => (!sel.area || m.area === sel.area) && (!sel.level || M.level(m) === sel.level));
+    return { listed, focus, scope, sel, base, m: focus || [...base].sort(M.byRisk)[0] || null, days: M.filterDays(state.filters), inDates: M.inDates(state.filters) };
   }
 
   function card(cls, title, { sub = "", legend = "", body, draw, table, after = "", back = "", at = 0 }) {
@@ -26,7 +26,9 @@
     const content = asTable ? dataTable(table()) : body || "";
     return `<section class="card ${cls}"><header><div><h2>${esc(title)}</h2>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}</div><div class="tools">${back}${table ? `<button class="tableview" type="button" data-table="${key}" aria-pressed="${!!asTable}">${asTable ? "Biểu đồ" : "Bảng số"}</button>` : ""}</div></header>${asTable ? "" : legend}<div class="plot ${asTable || body ? "scroll" : ""}" id="${id}">${content}</div>${after}</section>`;
   }
-  const dataTable = ([head, ...rows]) => `<table class="data"><thead><tr>${head.map((h, i) => `<th class="${i ? "num" : ""}" scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i ? "num" : ""}">${esc(c ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const dataTable = ([head, ...rows]) => `<table class="data"><thead><tr>${head.map((h, i) => `<th class="${i ? "num" : ""}" scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr ${r.attrs || ""}>${r.map((c, i) => `<td class="${i ? "num" : ""}">${esc(c ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const line = (cells, attrs, dim) => Object.assign(cells, { attrs: attrs + (dim ? ' class="dim"' : "") });
+  const pick = (s) => `data-pick="${esc(JSON.stringify(s))}"`;
   const nothing = (s) => `<p class="empty">${esc(s)}</p>`;
   function drawCharts() {
     for (const c of charts) {
@@ -57,7 +59,8 @@
   }
   const cards = (list) => `<div class="cards">${list.map((k) => `<section class="kpi">${icon(k.icon)}<h2>${esc(k.title)}</h2><b style="color:${k.color}">${esc(k.value)}</b>${k.change ? `<div><b style="color:${k.change.color}">${esc(k.change.text)}</b><span>${esc(k.note)}</span></div>` : ""}</section>`).join("")}</div>`;
   function headline(v, words, range) {
-    const chip = v.focus ? `<button class="pill" type="button" data-unfocus title="Bỏ chọn">Đang chọn ${v.focus.code} ✕</button>` : "";
+    const chip = (v.focus ? `<button class="pill" type="button" data-unfocus title="Bỏ chọn">Đang chọn ${v.focus.code} ✕</button>` : "")
+      + (v.sel ? `<button class="pill" type="button" data-unselect title="Bỏ chọn">Đang chọn: ${esc(selectionName(v.sel))} ✕</button>` : "");
     const one = v.focus || (state.filters.motor ? v.m : null), home = state.page.id === "trang-chu";
     const go = (state.page.id === "dong-co" ? "" : one ? `<a class="pill strong" href="#dong-co/${one.code}">Xem chi tiết ${one.code}</a>` : `<button class="pill" type="button" disabled>${home ? "Chọn" : "Lọc"} một máy để xem chi tiết</button>`)
       + (home ? "" : `<button class="pill" type="button" data-back>Quay lại</button>`);
@@ -68,97 +71,134 @@
     const when = dates && (f.year || months) ? `Biểu đồ: ${[months, f.year || "2025 và 2026"].filter(Boolean).join(" năm ")}` : "";
     return [when, [...f.areas].join(", "), [...f.levels].sort().map((k) => LEVELS[k]).join(", "), f.motor].filter(Boolean).join(" | ");
   }
-  const levelLegend = () => C.legend([1, 2, 3, 4].map((k) => [C.key(k), LEVELS[k]]));
-
   function homePage(v) {
-    const open = v.listed.filter((m) => M.level(m) <= 3).sort(M.byRisk);
+    const { base, focus, sel } = v, active = !!(focus || sel), fromTable = focus && state.focusSrc === "attention";
+    const open = (fromTable ? v.listed : base).filter((m) => M.level(m) <= 3 || m === focus).sort(M.byRisk);
     const row = (m) => {
       const cause = M.cause7(m), [reach, why] = M.reachWords(m), late = M.dueIn(m) < 0, waited = M.unattended(m);
       const cells = [C.levelIcon(M.level(m), LEVELS[M.level(m)]), `<button class="rowlink" type="button">${m.code}: ${esc(m.name)}</button>`, cause == null ? "–" : esc(CAUSES[cause]),
-        esc(reach) + (why ? `<small>${esc(why)}</small>` : ""), ["Chưa giao", "Đã báo", "Đã nhận", "Đang sửa"][M.step(m)] + (waited ? `<small>chờ ${waited} ngày</small>` : "")];
-      return `<tr data-motor="${m.code}" class="${v.focus === m ? "on" : ""}">${cells.map((c) => `<td>${c}</td>`).join("")}<td class="${late ? "late" : ""}">${M.dueText(m)}</td></tr>`;
+        esc(reach) + (why ? `<small>${esc(why)}</small>` : ""), (M.level(m) === 4 ? "–" : ["Chưa giao", "Đã báo", "Đã nhận", "Đang sửa"][M.step(m)]) + (waited ? `<small>chờ ${waited} ngày</small>` : "")];
+      return `<tr data-motor="${m.code}" class="${focus === m ? "on" : focus ? "dim" : ""}">${cells.map((c) => `<td>${c}</td>`).join("")}<td class="${late ? "late" : ""}">${M.dueText(m)}</td></tr>`;
     };
-    const attention = open.length ? `<table><thead><tr>${["Mức", "Máy", "Vì sao", "Tới giới hạn sau", "Việc sửa", "Hạn sửa"].map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${open.map(row).join("")}</tbody></table>` : nothing("Không có máy nào cần chú ý");
+    const attention = open.length ? `<table><thead><tr>${["Mức", "Máy", "Lý do", "Thời gian tới giới hạn", "Việc sửa", "Hạn sửa"].map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${open.map(row).join("")}</tbody></table>` : nothing("Không có máy nào cần chú ý");
     const facts = (list) => `<dl class="facts">${list.map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join("")}</dl>`;
-    return headline(v, M.homeHeadline(v.listed), rangeText(false)) + cards(M.homeCards(v.listed, v.m)) + `<div class="grid home">`
-      + card("map", "Máy nằm ở đâu", { legend: levelLegend(), at: v.m ? v.m.x / 480 : 0, after: `<p class="swipe">Vuốt ngang để xem cả nhà máy</p>`, draw: () => C.siteMap({ M, motors: v.listed, m: v.m, plan: window.DATA.plan }),
-        table: () => [["Máy", "Mức", "Vị trí", "Ô", "Từ xưởng (m)"], ...[...v.listed].sort(M.byRisk).map((m) => [`${m.code}: ${m.name}`, LEVELS[M.level(m)], m.building, m.grid, m.walk])] })
-      + card("attention", "Máy cần chú ý", { sub: open.length ? "Bấm chuột phải vào một máy để xem chi tiết" : "", body: attention, after: M.overloadNote(v.listed) && `<p class="warn">${esc(M.overloadNote(v.listed))}</p>` })
-      + `<section class="card route"><h2>${v.m ? `Đi tới ${v.m.code}` : "Chưa chọn máy"}</h2>${v.m ? facts(M.location(v.m)) : ""}</section></div>`;
+    const hours = (list) => M.hotHours(list, M.last - 29, M.last), zones = [...new Set(v.listed.map((m) => m.area))].map((area) => {
+      const all = v.listed.filter((m) => m.area === area), value = hours(all), on = hours(all.filter((m) => base.includes(m)));
+      return { name: area, value, on, color: "#7FA8D6", attrs: pick({ area }), tip: [["Khu vực", area], ["Số máy", fmt(all.length)], ["Số giờ quá nóng", fmt(value, 1)], ["Phần đang chọn", active ? fmt(on, 1) : null]] };
+    }).sort((a, b) => b.value - a.value);
+    const words = focus ? M.focusHeadline(focus) : M.homeHeadline(base, sel ? "phần đang chọn" : "bộ lọc"), note = M.overloadNote(base);
+    return headline(v, words, rangeText(false)) + cards(M.homeCards(base, v.m)) + `<div class="grid home">`
+      + card("map", "Vị trí các máy", { legend: C.legend([1, 2, 3, 4].map((k) => [C.key(k), LEVELS[k], pick({ level: k }), sel && sel.level && sel.level !== k])), at: v.m ? v.m.x / 480 : 0, after: `<p class="swipe">Vuốt ngang để xem cả nhà máy</p>`,
+        draw: () => C.siteMap({ M, motors: v.listed, m: v.m, plan: window.DATA.plan, faded: (o) => active && !base.includes(o) }),
+        table: () => [["Máy", "Mức", "Vị trí", "Ô", "Từ xưởng (m)"], ...[...v.listed].sort(M.byRisk).map((m) => line([`${m.code}: ${m.name}`, LEVELS[M.level(m)], m.building, m.grid, m.walk], `data-motor="${m.code}" tabindex="0"`, active && !base.includes(m)))] })
+      + card("attention", "Danh sách máy cần chú ý", { sub: open.length ? "Bấm một máy để lọc cả trang, bấm chuột phải để xem chi tiết" : "", body: attention, after: note && `<p class="warn">${esc(note)}</p>` })
+      + `<section class="card route"><header><h2>${v.m ? `Đường đi tới ${v.m.code}` : "Đường đi tới máy"}</h2></header>${v.m ? facts(M.location(v.m)) : nothing("Chưa có máy nào")}</section>`
+      + card("zone", "Số giờ quá nóng theo khu vực", zones.some((z) => z.value) ? {
+        sub: "30 ngày qua", draw: (w, h) => C.rows(w, h, { label: "Số giờ quá nóng theo khu vực, 30 ngày qua", rows: zones, active }),
+        table: () => [["Khu vực", "Số giờ quá nóng"], ...zones.map((z) => line([z.name, fmt(z.value, 1)], z.attrs + ' tabindex="0"', active && !z.on))],
+      } : { sub: "30 ngày qua", body: nothing("Không có giờ quá nóng") }) + "</div>";
+  }
+
+  const hit = (s, d, cause, bin) => (s.from == null || (d >= s.from && d <= s.to)) && (s.year == null || M.yearOf[d] === s.year) && (s.month == null || M.monthOf[d] === s.month) && (s.cause == null || cause === s.cause) && (s.bin == null || bin === s.bin);
+  function selectionName(s) {
+    const when = s.from == null ? "" : s.from === s.to ? `Ngày ${M.dmy(s.from)}` : `Tuần từ ${M.dmy(s.from)}`;
+    return [s.area, LEVELS[s.level] && `Mức ${lower(LEVELS[s.level])}`, when, s.month && `Tháng ${s.month}${s.year ? "/" + s.year : ""}`, s.bin != null && `Khung ${BINS[s.bin]} giờ`, s.cause != null && CAUSES[s.cause]].filter(Boolean).join(", ");
+  }
+  function summary(motors, inDates, sel) {
+    const by = {}, causes = {}, s = { hours: 0, total: 0, motors: 0, days: new Set(), causes: new Set() };
+    for (const m of motors) for (const [d, k, minutes, bin] of m.hotCauses) if (inDates(d)) {
+      const h = minutes / 60; s.total += h;
+      if (hit(sel, d, k, bin)) { s.hours += h; by[m.code] = (by[m.code] || 0) + h; causes[k] = (causes[k] || 0) + h; s.days.add(d); s.causes.add(k); }
+    }
+    const first = (o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0], top = first(by), cause = first(causes);
+    s.motors = Object.keys(by).length; s.top = top && top[0];
+    s.words = `${selectionName(sel)}: ` + (top ? `${fmt(s.hours)} giờ quá nóng` + (s.motors > 1 ? ` ở ${s.motors} máy, nhiều nhất là ${top[0]} (${fmt(top[1])} giờ)` : motors.length > 1 ? `, chỉ ở ${top[0]}` : "")
+      + (sel.cause == null ? `, chủ yếu do ${lower(CAUSES[cause[0]])}` : "") : "không có giờ quá nóng");
+    return s;
   }
 
   function trendPage(v) {
-    const m = v.m, end = v.days[v.days.length - 1], recent = v.days.filter((d) => d > end - 95);
-    const f = state.filters, now = end === M.last;
-    const start = (day) => M.last - 7 * Math.floor((M.last - day) / 7) - 6, from = start(end) - 77;
+    const { sel } = v, f = state.filters, picked = sel && summary(v.scope, v.inDates, sel);
+    const m = (sel && !v.focus && M.byCode.get(sel.code || picked.top)) || v.m; v = { ...v, m };
+    const start = (day) => M.last - 7 * Math.floor((M.last - day) / 7) - 6, final = v.days[v.days.length - 1];
+    const dated = sel && (sel.from != null || sel.month) ? v.days.filter((d) => hit({ ...sel, cause: null, bin: null }, d)) : [], lastPicked = dated[dated.length - 1];
+    const close = !dated.length || lastPicked > final - 95, recent = v.days.filter((d) => (close ? d > final - 95 : d >= lastPicked - 60 && d <= lastPicked + 34)), now = recent[recent.length - 1] === M.last;
+    const end = dated.length && lastPicked < start(final) - 77 ? lastPicked : final, from = start(end) - 77;
     const { on, week } = state.drill, daily = state.drill.level === 1 && (week == null || v.days.some((d) => start(d) === week));
-    const slots = [...new Set(v.days.filter((d) => (daily && week != null ? start(d) === week : d >= from)).map((d) => (daily ? d : start(d))))];
-    const slotOf = (d) => (daily ? d : start(d)), marked = slots.includes(state.mark), share = {};
-    for (const x of v.scope) for (const [d, k, minutes] of x.hotCauses) if (v.inDates(d)) { const of = share[`${slotOf(d)}-${k}`] ||= {}; of[x.code] = (of[x.code] || 0) + minutes / 60; }
-    const hottest = (s, k) => { const [code, hours] = Object.entries(share[`${s}-${k}`]).sort((a, b) => b[1] - a[1])[0]; return `${code} (${fmt(hours, 1)} giờ)`; };
+    const slots = [...new Set(v.days.filter((d) => (daily && week != null ? start(d) === week : d >= from && d <= end)).map((d) => (daily ? d : start(d))))];
+    const slotOf = (d) => (daily ? d : start(d));
+    const cube = { slot: {}, month: {}, bin: {} }, add = (group, key, code, h, isOn) => { const c = cube[group][key] ||= { value: 0, on: 0, by: {} }; c.value += h; if (isOn) c.on += h; c.by[code] = (c.by[code] || 0) + h; };
+    for (const x of v.scope) for (const [d, k, minutes, bin] of x.hotCauses) if (v.inDates(d)) {
+      const h = minutes / 60, isOn = !sel || hit(sel, d, k, bin);
+      add("slot", `${slotOf(d)}-${k}`, x.code, h, isOn); add("month", `${M.yearOf[d]}-${M.monthOf[d]}`, x.code, h, isOn); add("bin", bin, x.code, h, isOn);
+    }
+    const none0 = { value: 0, on: 0, by: {} }, get = (group, key) => cube[group][key] || none0;
+    const hottest = (c) => { const [code, hours] = Object.entries(c.by).sort((a, b) => b[1] - a[1])[0]; return `${code} (${fmt(hours, 1)} giờ)`; };
+    const chosen = (c) => ["Phần đang chọn", sel ? fmt(c.on, 1) : null];
     const weeks = slots.map((s) => {
-      const hours = M.causeHours(v.scope, (d) => v.inDates(d) && slotOf(d) === s, "hotCauses"), total = sum([...hours.values()]);
-      const parts = [1, 2, 4, 3, 0].filter((k) => hours.get(k)).map((k) => ({ cause: k, value: hours.get(k), color: C.CAUSE_COLOR[k],
-        tip: [["Tuần từ", M.dmy(start(s))], ["Ngày", daily ? M.dmy(s) : null], ["Lý do", CAUSES[k], C.CAUSE_COLOR[k]], ["Số giờ quá nóng", fmt(hours.get(k), 1)], [daily ? "Cả ngày" : "Cả tuần", fmt(total, 1)], ["Nóng nhiều nhất", hottest(s, k)]] }));
-      return { label: M.dm(s), parts, total, dim: marked && state.mark !== s, attrs: `data-slot="${s}" tabindex="0" role="button" aria-label="${daily ? "Ngày" : "Tuần từ"} ${M.dm(s)}, ${fmt(total, 1)} giờ quá nóng"` };
+      const list = [1, 2, 4, 3, 0].map((k) => [k, get("slot", `${s}-${k}`)]).filter((x) => x[1].value), total = sum(list, (x) => x[1].value), range = { from: s, to: daily ? s : s + 6 };
+      const parts = list.map(([k, c]) => ({ cause: k, value: c.value, on: c.on, color: C.CAUSE_COLOR[k], attrs: pick({ ...range, cause: k }),
+        tip: [["Tuần từ", M.dmy(start(s))], ["Ngày", daily ? M.dmy(s) : null], ["Lý do", CAUSES[k], C.CAUSE_COLOR[k]], ["Số giờ quá nóng", fmt(c.value, 1)], [daily ? "Cả ngày" : "Cả tuần", fmt(total, 1)], chosen(c), ["Nóng nhiều nhất", hottest(c)]] }));
+      return { label: M.dm(s), parts, total, attrs: `data-slot="${s}" ${pick(range)} tabindex="0" role="button" aria-label="${daily ? "Ngày" : "Tuần từ"} ${M.dm(s)}, ${fmt(total, 1)} giờ quá nóng"` };
     });
     const short = daily ? [] : slots.map((s) => [s, v.days.filter((d) => start(d) === s).length]).filter((p) => p[1] < 7);
     const partial = short.length === 1 ? `; tuần ${M.dm(short[0][0])} chỉ có ${short[0][1]} ngày` : short.length ? `; ${short.length} tuần không đủ 7 ngày` : "";
     const causes = [1, 2, 3, 4, 0].filter((k) => weeks.some((w) => w.parts.some((p) => p.cause === k)));
-    const byMonth = {}, byBin = BINS.map(() => 0);
-    for (const x of v.scope) for (const [d, bin, minutes] of x.hot) if (v.inDates(d)) { const k = `${M.yearOf[d]}-${M.monthOf[d]}`; byMonth[k] = (byMonth[k] || 0) + minutes / 60; byBin[bin] += minutes / 60; }
     const years = [2025, 2026].filter((y) => !f.year || f.year === y), months = [...Array(12).keys()].map((i) => i + 1).filter((k) => !f.months.size || f.months.has(k));
     const main = (y, k) => { const top = M.topCause(v.scope, (d) => v.inDates(d) && M.yearOf[d] === y && M.monthOf[d] === k, "hotCauses"); return top && CAUSES[top.cause]; };
-    const total = sum(byBin), none = "Không có giờ quá nóng", color = { 2025: "#8A94A0", 2026: "#2370CD" };
-    return headline(v, M.trendHeadline(m), rangeText(true)) + cards(M.trendCards(v.scope, m)) + `<div class="grid trend">`
-      + card("ga", `Nhiệt độ ${m ? m.code : ""}${now ? " và 14 ngày tới" : ""}`, m && recent.length ? {
+    const total = sum(BINS.map((_, i) => get("bin", i).value)), none = "Không có giờ quá nóng", color = { 2025: "#8A94A0", 2026: "#2370CD" }, active = !!sel, off = (c) => active && !c;
+    return headline(v, sel ? picked.words : M.trendHeadline(m), rangeText(true)) + cards(M.trendCards(v.scope, m, picked)) + `<div class="grid trend">`
+      + card("ga", `Nhiệt độ ${m ? m.code : ""}${now ? " và dự báo 14 ngày" : ""}`, m && recent.length ? {
         legend: C.legend([["#B9D0EA", "Đo mỗi ngày"], ["#2370CD", "Xu hướng"], ["#0D2F52", "Dự báo"]].slice(0, now ? 3 : 2).map(([c, t]) => [C.dot(c), t])),
-        draw: (w, h) => C.temperature(w, h, { label: "Nhiệt độ đỉnh theo ngày và dự báo", M, m, days: recent, trend: true }), table: () => temperatureTable(m, recent),
+        draw: (w, h) => C.temperature(w, h, { label: "Nhiệt độ theo ngày và dự báo", M, m, days: recent, trend: true, marks: dated.length ? dated : sel ? recent.filter((d) => m.hotCauses.some((r) => r[0] === d && hit(sel, d, r[1], r[3]))) : [], pick: (d) => pick({ from: d, to: d, code: m.code }) }), table: () => temperatureTable(m, recent),
       } : { body: nothing("Không có số liệu") })
-      + card("gb", "Số giờ quá nóng và lý do", causes.length ? {
+      + card("gb", "Số giờ quá nóng theo thời gian và lý do", causes.length ? {
         sub: daily ? "Bấm ↑ để về các tuần" : (on ? "Bấm một cột để xem từng ngày" : "Bấm ↓ rồi bấm một cột để xem từng ngày") + partial,
-        back: `<span class="drill">${[["up", "↑", "Drill up", !daily], ["mode", "↓", on ? "Tắt drill down" : "Bật drill down", false], ["next", "⇊", "Đi tới cấp tiếp theo", daily]].map(([act, mark, name, off]) => `<button type="button" data-drill="${act}" title="${name}" aria-label="${name}" ${act === "mode" ? `aria-pressed="${on}"` : ""} ${off ? "disabled" : ""}>${mark}</button>`).join("")}</span>`, legend: C.legend(causes.map((k) => [C.dot(C.CAUSE_COLOR[k]), CAUSES[k]])),
-        draw: (w, h) => C.columns(w, h, { label: "Số giờ quá nóng và lý do", bars: weeks, stacked: true, values: true }),
-        table: () => [[daily ? "Ngày" : "Tuần từ", ...causes.map((k) => CAUSES[k]), "Tổng (giờ)"], ...weeks.map((b) => [b.label, ...causes.map((k) => fmt((b.parts.find((p) => p.cause === k) || { value: 0 }).value, 1)), fmt(b.total, 1)])],
-      } : { body: nothing("Không có giờ quá nóng trong 12 tuần qua") })
-      + card("gc", "Tháng nào hay quá nóng (giờ)", total ? {
-        legend: C.legend(years.map((y) => [C.dot(color[y]), String(y)])),
-        draw: (w, h) => C.columns(w, h, { label: "Số giờ quá nóng theo tháng", bars: months.map((k) => ({ label: "T" + k, parts: years.map((y) => { const value = byMonth[`${y}-${k}`] || 0; return { value, color: color[y], tip: value ? [["Tháng", "T" + k], ["Năm", String(y), color[y]], ["Số giờ quá nóng", fmt(value, 1)], ["Lý do chính", main(y, k)]] : null }; }) })) }),
-        table: () => [["Tháng", ...years.map((y) => `${y} (giờ)`)], ...months.map((k) => ["T" + k, ...years.map((y) => (y === 2026 && k === 12 ? "chưa có" : fmt(byMonth[`${y}-${k}`] || 0, 1)))])],
+        back: `<span class="drill">${[["up", "↑", "Drill up", !daily], ["mode", "↓", on ? "Tắt drill down" : "Bật drill down", false], ["next", "⇊", "Đi tới cấp tiếp theo", daily]].map(([act, mark, name, no]) => `<button type="button" data-drill="${act}" title="${name}" aria-label="${name}" ${act === "mode" ? `aria-pressed="${on}"` : ""} ${no ? "disabled" : ""}>${mark}</button>`).join("")}</span>`,
+        legend: C.legend(causes.map((k) => [C.dot(C.CAUSE_COLOR[k]), CAUSES[k], pick({ cause: k }), sel && sel.cause != null && sel.cause !== k])),
+        draw: (w, h) => C.columns(w, h, { label: "Số giờ quá nóng theo thời gian và lý do", bars: weeks, stacked: true, values: true, active }),
+        table: () => [[daily ? "Ngày" : "Tuần từ", ...causes.map((k) => CAUSES[k]), "Tổng (giờ)"], ...weeks.map((b, i) => line([b.label, ...causes.map((k) => fmt((b.parts.find((p) => p.cause === k) || { value: 0 }).value, 1)), fmt(b.total, 1)], pick({ from: slots[i], to: daily ? slots[i] : slots[i] + 6 }) + ' tabindex="0"', off(sum(b.parts, (p) => p.on))))],
+      } : { body: nothing("Không có giờ quá nóng trong 12 tuần này") })
+      + card("gc", "Số giờ quá nóng theo tháng", total ? {
+        sub: "Bấm một cột để lọc cả trang", legend: C.legend(years.map((y) => [C.dot(color[y]), String(y)])),
+        draw: (w, h) => C.columns(w, h, { label: "Số giờ quá nóng theo tháng", active, bars: months.map((k) => ({ label: "T" + k, attrs: `${pick({ month: k })} tabindex="0" role="button" aria-label="Tháng ${k}"`, parts: years.map((y) => { const c = get("month", `${y}-${k}`); return { value: c.value, on: c.on, color: color[y], attrs: pick({ year: y, month: k }), tip: c.value ? [["Tháng", "T" + k], ["Năm", String(y), color[y]], ["Số giờ quá nóng", fmt(c.value, 1)], chosen(c), ["Lý do chính", main(y, k)]] : null }; }) })) }),
+        table: () => [["Tháng", ...years.map((y) => `${y} (giờ)`)], ...months.map((k) => line(["T" + k, ...years.map((y) => (y === 2026 && k === 12 ? "chưa có" : fmt(get("month", `${y}-${k}`).value, 1)))], pick({ month: k }) + ' tabindex="0"', off(sum(years, (y) => get("month", `${y}-${k}`).on))))],
       } : { body: nothing(none) })
-      + card("gd", "Lúc nào trong ngày hay quá nóng (giờ)", total ? {
-        draw: (w, h) => C.columns(w, h, { label: "Số giờ quá nóng theo giờ trong ngày", values: true, bars: BINS.map((b, i) => ({ label: b, parts: [{ value: byBin[i], color: "#7FA8D6", tip: [["Giờ trong ngày", b], ["Số giờ quá nóng", fmt(byBin[i], 1)], ["Tỷ lệ", fmt((100 * byBin[i]) / total) + "%"]] }] })) }),
-        table: () => [["Giờ trong ngày", "Số giờ quá nóng"], ...BINS.map((b, i) => [b, fmt(byBin[i], 1)])],
+      + card("gd", "Số giờ quá nóng theo khung giờ", total ? {
+        draw: (w, h) => C.columns(w, h, { label: "Số giờ quá nóng theo khung giờ", values: true, active, bars: BINS.map((b, i) => { const c = get("bin", i); return { label: b, attrs: `${pick({ bin: i })} tabindex="0" role="button" aria-label="Khung ${b} giờ"`, parts: [{ value: c.value, on: c.on, color: "#7FA8D6", tip: [["Khung giờ", b], ["Số giờ quá nóng", fmt(c.value, 1)], ["Tỷ lệ", fmt((100 * c.value) / total) + "%"], chosen(c)] }] }; }) }),
+        table: () => [["Khung giờ", "Số giờ quá nóng"], ...BINS.map((b, i) => line([b, fmt(get("bin", i).value, 1)], pick({ bin: i }) + ' tabindex="0"', off(get("bin", i).on)))],
       } : { body: nothing(none) }) + "</div>";
   }
   function temperatureTable(m, days) {
     const ahead = days[days.length - 1] === M.last ? m.forecast.slice(1) : [];
-    return [["Ngày", "Nóng nhất (°C)", "Dự báo (°C)", "Có thể từ–đến"], ...ahead.slice().reverse().map((f) => [M.dmy(M.last + f[0]), "", fmt(f[1]), `${fmt(f[2])}–${fmt(f[3])}`]), ...days.slice().reverse().map((d) => [M.dmy(d), fmt(m.peak[d], 1), "", ""])];
+    return [["Ngày", "Nóng nhất (°C)", "Dự báo (°C)", "Khoảng dự báo"], ...ahead.slice().reverse().map((f) => [M.dmy(M.last + f[0]), "", fmt(f[1]), `${fmt(f[2])}–${fmt(f[3])}`]), ...days.slice().reverse().map((d) => [M.dmy(d), fmt(m.peak[d], 1), "", ""])];
   }
 
   function motorPage(v) {
-    const m = v.m, days = v.days;
-    const top = headline(v, M.motorHeadline(m), rangeText(true)) + cards(M.motorCards(m));
+    const { m, sel } = v, picked = m && sel && summary([m], v.inDates, sel);
+    const top = headline(v, picked ? picked.words : M.motorHeadline(m), rangeText(true)) + cards(M.motorCards(m, picked));
     if (!m) return top;
-    const repairs = m.events.filter((e) => e[1] === "Sửa chữa" && v.inDates(e[0])).map((e) => e[0]), events = m.events.filter((e) => v.inDates(e[0]));
-    const heat = (e) => (e[1] === "Báo sớm" || e[4] == null ? null : e[4]), shade = (t, day) => { const [, , critical, limit] = M.limitsAt(m, day); return t == null ? "" : t >= limit ? "#F0A8A2" : t >= critical ? "#F9D5D1" : "#FDF0EE"; };
-    
-    const log = `<table class="data"><thead><tr><th scope="col">Ngày</th><th scope="col">Việc xảy ra</th><th scope="col">Chi tiết</th><th class="num" scope="col">Số giờ</th><th class="num" scope="col">°C</th></tr></thead><tbody>${events.map((e) => `<tr><td>${M.dmy(e[0])}</td><td>${esc(M.plain(e[1]))}</td><td class="wrap">${esc(M.plain(e[2]))}</td><td class="num">${fmt(e[3], 1)}</td><td class="num" style="background:${shade(heat(e), e[0])}">${fmt(heat(e), 1)}</td></tr>`).join("")}</tbody></table>`;
+    const day = sel && sel.from != null ? sel.from : null, days = day == null ? v.days : v.days.filter((d) => Math.abs(d - day) <= 45);
+    const events = m.events.filter((e) => v.inDates(e[0])), repairs = events.filter((e) => e[1] === "Sửa chữa").map((e) => e[0]);
+    const match = (e) => !sel || (day != null ? e[0] === day : M.eventCause(e) === sel.cause), whole = sel && sel.src === "log", shown = whole ? events : events.filter(match);
+    const heat = (e) => (e[1] === "Báo sớm" || e[4] == null ? null : e[4]), shade = (t, d) => { const [, , critical, limit] = M.limitsAt(m, d); return t == null ? "" : t >= limit ? "#F0A8A2" : t >= critical ? "#F9D5D1" : "#FDF0EE"; };
+    const log = `<table class="data"><thead><tr><th scope="col">Ngày</th><th scope="col">Sự việc</th><th scope="col">Chi tiết</th><th class="num" scope="col">Số giờ</th><th class="num" scope="col">°C</th></tr></thead><tbody>${shown.map((e) => `<tr ${pick({ from: e[0], to: e[0], src: "log" })} tabindex="0" class="${whole ? (match(e) ? "on" : "dim") : ""}"><td>${M.dmy(e[0])}</td><td>${esc(M.plain(e[1]))}</td><td class="wrap">${esc(M.plain(e[2]))}</td><td class="num">${fmt(e[3], 1)}</td><td class="num" style="background:${shade(heat(e), e[0])}">${fmt(heat(e), 1)}</td></tr>`).join("")}</tbody></table>`;
+    const faded = (cause) => !!sel && (day == null ? cause !== sel.cause : picked.causes.size > 0 && !picked.causes.has(cause));
     return top + `<div class="grid motor"><section class="card ga"><h2>Thông tin máy</h2><dl class="facts">${M.profile(m).map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join("")}</dl></section>`
       + card("gb", "Nhiệt độ qua các lần sửa", days.length ? {
         legend: C.legend([[C.dot("#2370CD"), "Đo mỗi ngày"], ['<svg viewBox="-8 -9 16 16"><path d="M0-8L7.5 5H-7.5Z" fill="#0D2F52"/></svg>', "Sửa chữa"], [C.dot("#0D2F52"), "Dự báo"]]),
-        draw: (w, h) => C.temperature(w, h, { label: "Nhiệt độ qua các lần sửa", M, m, days, repairs }), table: () => temperatureTable(m, days),
+        draw: (w, h) => C.temperature(w, h, { label: "Nhiệt độ qua các lần sửa", M, m, days, repairs: repairs.filter((d) => days.includes(d)), marks: day != null ? [day] : picked ? [...picked.days].sort((a, b) => a - b) : [], pick: (d) => pick({ from: d, to: d }) }), table: () => temperatureTable(m, days),
       } : { body: nothing("Không có số liệu") })
       + card("gc", "Dấu hiệu bất thường", m.signs.length ? {
-        sub: "Tính theo mức cho phép (vạch vàng)", draw: (w, h) => C.signs(w, h, { label: "Bốn dấu hiệu so với mức cho phép", rows: m.signs.map((s) => [M.plain(s[0]), ...s.slice(1)]) }),
-        table: () => [["Dấu hiệu", "Đo được", "Cho phép", "%"], ...m.signs.map((s) => [M.plain(s[0]), C.signValue(s[1], s[2]), C.signValue(s[3], s[2]), fmt(s[4] * 100)])],
+        sub: "Vạch vàng: mức cho phép; bấm để lọc", draw: (w, h) => C.signs(w, h, { label: "Bốn dấu hiệu so với mức cho phép", rows: m.signs.map((s) => [M.plain(s[0]), ...s.slice(1), `${pick({ cause: M.SIGN_CAUSE[s[0]] })} tabindex="0" role="button" aria-label="${esc(M.plain(s[0]))}"`, faded(M.SIGN_CAUSE[s[0]])]) }),
+        table: () => [["Dấu hiệu", "Đo được", "Cho phép", "%"], ...m.signs.map((s) => line([M.plain(s[0]), C.signValue(s[1], s[2]), C.signValue(s[3], s[2]), fmt(s[4] * 100)], pick({ cause: M.SIGN_CAUSE[s[0]] }) + ' tabindex="0"', faded(M.SIGN_CAUSE[s[0]])))],
       } : { body: nothing("Máy không chạy trong 7 ngày qua") })
-      + card("gf", "Nhật ký", { body: events.length ? log : nothing("Chưa có gì") }) + "</div>";
+      + card("gf", "Nhật ký sự cố và sửa chữa", { body: shown.length ? log : nothing(sel ? "Không có sự việc nào khớp phần đang chọn" : "Chưa có sự việc nào") }) + "</div>";
   }
 
   function motorTip(code) {
     const m = M.byCode.get(code), [reach, why] = M.reachWords(m), cause = M.cause7(m), days = []; for (let d = M.last - 94; d <= M.last; d++) days.push(d);
-    return `<b>${esc(`${m.code}: ${m.name}`)}</b>` + pairs([["Mức", LEVELS[M.level(m)], C.LEVEL_COLOR[M.level(m)]], ["Vì sao", cause == null ? "–" : CAUSES[cause]], ["Cần làm", M.decision(m)], ["Tới giới hạn sau", reach + (why ? `, ${why}` : "")]])
+    return `<b>${esc(`${m.code}: ${m.name}`)}</b>` + pairs([["Mức", LEVELS[M.level(m)], C.LEVEL_COLOR[M.level(m)]], ["Lý do", cause == null ? "–" : CAUSES[cause]], ["Cần làm", M.decision(m)], ["Tới giới hạn", reach + (why ? `, ${why}` : "")]])
       + `<p>Nhiệt độ 95 ngày qua và 14 ngày tới</p>` + C.temperature(302, 90, { label: "Nhiệt độ 95 ngày qua và 14 ngày tới", M, m, days, trend: true, compact: true });
   }
   let tipOn = null;
@@ -191,7 +231,7 @@
   function drill(kind, week = null) {
     const d = state.drill;
     if (kind === "mode") d.on = !d.on;
-    else { d.level = kind === "up" ? 0 : 1; d.week = kind === "down" ? week : null; state.mark = null; }
+    else { d.level = kind === "up" ? 0 : 1; d.week = kind === "down" ? week : null; state.sel = null; }
     render();
   }
 
@@ -224,23 +264,26 @@
     $("filters").hidden = !open; document.body.classList.toggle("filtering", open); hideTip(); drawCharts(); $("open").setAttribute("aria-expanded", open);
     (open ? $("filters").querySelector("select") : $("open")).focus();
   }
-  function clearAll() { state.focus = state.pick = state.mark = null; state.drill = { on: false, level: 0, week: null }; resetFilters(); render(); }
+  function clearAll() { state.focus = state.pick = state.sel = null; state.drill = { on: false, level: 0, week: null }; resetFilters(); render(); }
 
   function render() {
     const v = view(); charts = []; hideTip(); closeMenu();
-    const title = state.page.title(v.m), held = document.activeElement && $("main").contains(document.activeElement) && document.activeElement.closest("[data-motor],[data-table],[data-slot],[data-drill]");
-    const again = held && document.activeElement.matches(":focus-visible") && (held.dataset.motor ? `[data-motor="${held.dataset.motor}"][tabindex], [data-motor="${held.dataset.motor}"] button` : held.dataset.table ? `[data-table="${held.dataset.table}"]` : held.dataset.drill ? `[data-drill="${held.dataset.drill}"]:not(:disabled), [data-drill="mode"]` : `[data-slot="${held.dataset.slot}"]`);
+    const title = state.page.title(v.m), held = document.activeElement && $("main").contains(document.activeElement) && document.activeElement.closest("[data-motor],[data-table],[data-pick],[data-drill]");
+    const again = held && document.activeElement.matches(":focus-visible") && (held.dataset.motor ? `[data-motor="${held.dataset.motor}"][tabindex], [data-motor="${held.dataset.motor}"] button` : held.dataset.table ? `[data-table="${held.dataset.table}"]` : held.dataset.drill ? `[data-drill="${held.dataset.drill}"]:not(:disabled), [data-drill="mode"]` : `[data-pick="${CSS.escape(held.dataset.pick)}"]`);
+    const places = state.drawn === state.page ? [...$("main").querySelectorAll(".plot.scroll")].map((p) => [`#${p.id}.scroll`, p.scrollTop]) : []; state.drawn = state.page;
     const f = state.filters, used = [f.year, f.months.size, f.areas.size, f.levels.size, f.motor].filter(Boolean).length;
     $("used").textContent = used; $("used").hidden = !used; $("open").title = used ? `Mở bộ lọc, đang dùng ${used}` : "Mở bộ lọc";
     $("title").textContent = title; document.title = title + " | Nhiệt độ động cơ";
     $("nav").innerHTML = PAGES.map((p) => `<a href="#${p.id}" ${p === state.page ? 'aria-current="page"' : ""}>${icon(p.icon, "4fc3f7")}${p.nav}</a>`).join("");
     $("main").innerHTML = v.days.length ? state.page.render(v) : headline(v, "Không có ngày nào khớp bộ lọc", rangeText(true));
     drawCharts(); sortTables();
+    for (const [where, y] of places) { const p = $("main").querySelector(where); if (p) p.scrollTop = y; }
     if (again) { const el = $("main").querySelector(again); if (el) el.focus({ preventScroll: true }); }
   }
   function route() {
     const [id, code] = location.hash.slice(1).split("/");
     if (id === "main") return;
+    state.sel = null;
     if (state.page === PAGES[0]) state.pick = state.focus;
     state.page = PAGES.find((p) => p.id === id) || PAGES[0];
     state.focus = state.page === PAGES[0] ? state.pick : null;
@@ -252,20 +295,27 @@
     render(); scrollTo(0, 0);
   }
   function act(e) {
-    const hit = (s) => e.target.closest(s), t = hit("[data-table]"), slot = hit("[data-slot]"), motor = hit("[data-motor]");
+    const hit = (s) => e.target.closest(s), t = hit("[data-table]"), chosen = hit("[data-pick]"), motor = hit("[data-motor]");
     if (hit("[data-sort]")) return toggleSort(hit("[data-sort]"));
     if (hit("[data-drill]")) return drill(hit("[data-drill]").dataset.drill);
-    if (!(t || slot || motor || hit("[data-unfocus],[data-back]"))) return showTip(e);
+    if (hit("[data-unselect]")) { state.sel = null; return render(); }
+    if (!(t || chosen || motor || hit("[data-unfocus],[data-back]"))) {
+      if (!hit(".plot") || hit("table") || !(state.sel || (state.page === PAGES[0] && state.focus))) return showTip(e);
+      state.sel = null; if (state.page === PAGES[0]) state.focus = null;
+      return render();
+    }
     if (t) { state.tables[state.tables.has(t.dataset.table) ? "delete" : "add"](t.dataset.table); render(); }
     else if (hit("[data-unfocus]")) { state.focus = null; if (location.hash.includes("/")) history.replaceState(history.state, "", "#" + state.page.id); render(); }
     else if (hit("[data-back]")) { if (history.state.depth) history.back(); else location.hash = "trang-chu"; }
-    else if (slot) {
-      const s = +slot.dataset.slot;
-      if (state.drill.on && $("main").querySelector("[data-drill=next]:not(:disabled)")) return drill("down", s);
-      state.mark = state.mark === s ? null : s; render();
+    else if (chosen) {
+      const slot = hit("[data-slot]"), next = JSON.parse(chosen.dataset.pick);
+      if (slot && state.drill.on && $("main").querySelector("[data-drill=next]:not(:disabled)")) return drill("down", +slot.dataset.slot);
+      state.sel = JSON.stringify(state.sel) === JSON.stringify(next) ? null : next;
+      if (state.page === PAGES[0]) state.focus = null;
+      render();
       if (e.clientX) showTip({ target: document.elementFromPoint(e.clientX, e.clientY), clientX: e.clientX, clientY: e.clientY });
     }
-    else if (motor) { state.focus = state.focus === motor.dataset.motor ? null : motor.dataset.motor; render(); }
+    else if (motor) { state.sel = null; state.focusSrc = motor.closest(".attention") ? "attention" : "map"; state.focus = state.focus === motor.dataset.motor ? null : motor.dataset.motor; render(); }
   }
 
   let depth = 0;
@@ -282,7 +332,7 @@
   $("filters").addEventListener("submit", (e) => e.preventDefault());
   $("filters").addEventListener("click", (e) => { if (e.target.closest("[data-close]")) openFilters(false); if (e.target.closest("[data-clear]")) clearAll(); });
   $("main").addEventListener("click", act);
-  $("main").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("g[tabindex]")) { e.preventDefault(); act(e); } });
+  $("main").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("g[tabindex], tr[tabindex]")) { e.preventDefault(); act(e); } });
   $("main").addEventListener("contextmenu", openMenu);
   $("menu").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;

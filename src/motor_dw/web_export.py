@@ -16,7 +16,7 @@ TABLES = (
 _QUERIES = {
     "hot": """SELECT motor_code, day, hour_key // 4, sum(warning_minutes + critical_minutes)::INTEGER AS minutes
         FROM hour GROUP BY ALL HAVING minutes > 0 ORDER BY ALL""",
-    "hotCauses": """SELECT h.motor_code, h.day, e.cause_key, sum(h.warning_minutes + h.critical_minutes)::INTEGER
+    "hotCauses": """SELECT h.motor_code, h.day, e.cause_key, sum(h.warning_minutes + h.critical_minutes)::INTEGER, h.hour_key // 4
         FROM hour h JOIN dim_date d USING (date_key) JOIN episode e ON e.motor_code = h.motor_code
             AND d.full_date + to_hours(h.hour_key) BETWEEN date_trunc('hour', e.started_at) AND e.ended_at - INTERVAL 1 SECOND
         WHERE h.warning_minutes + h.critical_minutes > 0 GROUP BY ALL ORDER BY ALL""",

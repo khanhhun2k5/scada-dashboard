@@ -28,9 +28,9 @@
   }
   const dot = (color) => `<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="${color}"/></svg>`;
   const key = (level) => `<svg viewBox="-7 -7 14 14">${levelMark(level, 0, 0, 5.5)}</svg>`;
-  const legend = (items) => `<div class="legend">${items.map(([mark, label]) => `<span>${mark}${esc(label)}</span>`).join("")}</div>`;
+  const legend = (items) => `<div class="legend">${items.map(([mark, label, attrs, dim]) => (attrs ? `<button type="button" ${attrs} class="${dim ? "dim" : ""}">${mark}${esc(label)}</button>` : `<span>${mark}${esc(label)}</span>`)).join("")}</div>`;
 
-  function columns(w, h, { label, bars, stacked = false, values = false, gap = .3 }) {
+  function columns(w, h, { label, bars, stacked = false, values = false, active = false, gap = .3 }) {
     const left = 38, bottom = 22, top = values ? 20 : 8;
     const max = Math.max(1, ...bars.map((b) => (stacked ? b.total : Math.max(...b.parts.map((p) => p.value)))));
     const y = scale(0, max, h - bottom, top), band = (w - left) / bars.length, width = Math.min(96, band * (1 - gap));
@@ -44,17 +44,18 @@
         if (stacked) base += p.value;
         const height = Math.max(0, y0 - y1 - (stacked && k < last && y0 - y1 > 4 ? 1.5 : 0)), r = !stacked || k === last ? Math.min(3, height, each / 2) : 0;
         const cut = stacked ? 0 : b.parts.length > 1 ? 1 : 0, ww = Math.max(1, each - cut);
-        return height ? `<path d="M${n(x0)} ${n(y0)}V${n(y0 - height + r)}q0 ${-r} ${r} ${-r}h${n(ww - 2 * r)}q${r} 0 ${r} ${r}V${n(y0)}Z" fill="${p.color}" ${p.tip ? tip(p.tip) : ""}/>` : "";
+        const shape = (tall, q, attrs) => `<path d="M${n(x0)} ${n(y0)}V${n(y0 - tall + q)}q0 ${-q} ${q} ${-q}h${n(ww - 2 * q)}q${q} 0 ${q} ${q}V${n(y0)}Z" fill="${p.color}" ${attrs}/>`, part = active ? (height * p.on) / p.value : 0;
+        return height ? shape(height, r, `${p.attrs || ""} ${p.tip ? tip(p.tip) : ""} ${active ? 'class="back"' : ""}`) + (part > 0 ? shape(part, Math.min(r, part), 'pointer-events="none"') : "") : "";
       }).join("");
-      const total = stacked ? b.total : b.parts[0].value;
-      return `<g class="bar${b.dim ? " dim" : ""}" ${b.attrs || ""}><rect x="${n(left + band * i)}" y="0" width="${n(band)}" height="${n(h)}" fill="transparent"/>${marks}`
-        + (values && total > 0 && band > 24 ? text(x + width / 2, y(total) - 5, fmt(total), 'class="value" text-anchor="middle"') : "")
+      const total = stacked ? b.total : b.parts[0].value, shown = active ? b.parts.reduce((t, p) => t + p.on, 0) : total;
+      return `<g class="bar" ${b.attrs || ""}><rect x="${n(left + band * i)}" y="0" width="${n(band)}" height="${n(h)}" fill="transparent"/>${marks}`
+        + (values && shown > 0 && band > 24 ? text(x + width / 2, y(total) - 5, fmt(shown), 'class="value" text-anchor="middle"') : "")
         + ((bars.length - 1 - i) % every === 0 ? text(Math.min(x + width / 2, w - 16), h - 6, b.label, 'text-anchor="middle"') : "") + "</g>";
     }).join("");
     return svg(w, h, label, grid(ticks(max), y, left, w) + body);
   }
 
-  function temperature(w, h, { label, M, m, days, trend = false, repairs = [], compact = false }) {
+  function temperature(w, h, { label, M, m, days, trend = false, repairs = [], marks: chosen = [], pick = null, compact = false }) {
     const left = compact ? 28 : 36, bottom = compact ? 4 : 22, top = 6, right = compact ? 4 : 10;
     const ahead = days[days.length - 1] === M.last ? m.forecast : [];
     const end = days[days.length - 1] + (ahead.length ? 14 : 0);
@@ -69,6 +70,8 @@
       return `<path d="${runs.filter((r) => r.length).map(path).join("")}" fill="none" stroke-linejoin="round" ${attrs}/>`;
     };
     let s = spans.map((p) => `<rect x="${n(x(p.from))}" y="${top}" width="${n(x(p.to) - x(p.from))}" height="${n(y(p.limit) - top)}" fill="#FBF0EF"/>`).join("");
+    const bands = []; for (const d of chosen) { const run = bands[bands.length - 1]; if (d < days[0] || d > end) continue; if (run && d === run[1] + 1) run[1] = d; else bands.push([d, d]); }
+    s += bands.map(([a, b]) => { const wide = Math.max(3, x(b + 1) - x(a)); return `<rect x="${n(x(a + (b - a) / 2) - wide / 2)}" y="${top}" width="${n(wide)}" height="${n(h - bottom - top)}" fill="#2370CD" fill-opacity=".2"/>`; }).join("");
     const step = high - low > 100 ? 50 : 25, marks = [];
     for (let v = Math.ceil(low / step) * step; v < high; v += step) marks.push(v);
     s += grid(marks, y, left, w - right);
@@ -97,7 +100,7 @@
       if (m.peak[k] != null) s += `<path transform="translate(${n(x(d))} ${n(y(m.peak[k]))})" d="M0-8L7.5 5H-7.5Z" fill="#0D2F52" stroke="#fff"/>`;
     }
     s += timeAxis(M, days[0], end, x, h - 6, w - left - right);
-    const wide = (x(end) - x(days[0])) / (end - days[0] || 1), strip = (d, rows) => `<g class="hit" ${tip(rows)}><rect x="${n(x(d) - wide / 2)}" y="${top}" width="${n(Math.max(wide, 1))}" height="${n(h - bottom - top)}"/>${line(x(d), top, x(d), h - bottom, "#5B6673")}</g>`;
+    const wide = (x(end) - x(days[0])) / (end - days[0] || 1), strip = (d, rows) => `<g class="hit" ${tip(rows)} ${pick && d <= M.last ? pick(d) : ""}><rect x="${n(x(d) - wide / 2)}" y="${top}" width="${n(Math.max(wide, 1))}" height="${n(h - bottom - top)}"/>${line(x(d), top, x(d), h - bottom, "#5B6673")}</g>`;
     const degrees = (v, digits) => (v == null ? null : `${fmt(v, digits)} °C`);
     s += days.filter((d) => m.peak[d] != null || (trend && m.trend[d] != null) || repairs.includes(d)).map((d) => strip(d, [["Ngày", M.dmy(d)], ["Đo mỗi ngày", degrees(m.peak[d], 1), trend ? "#B9D0EA" : "#2370CD"], ["Xu hướng", trend ? degrees(m.trend[d], 1) : null, "#2370CD"], ["Việc sửa", repairs.includes(d) ? "Sửa chữa" : null]])).join("");
     s += ahead.slice(1).map((f) => strip(M.last + f[0], [["Ngày", M.dmy(M.last + f[0])], ["Dự báo", degrees(f[1]), "#0D2F52"], ["Thấp nhất", degrees(f[2])], ["Cao nhất", degrees(f[3])]])).join("");
@@ -117,27 +120,36 @@
   const signValue = (value, unit) => `${fmt(value, unit === "lần" ? 2 : 1)} ${unit}`;
   function signs(w, h, { label, rows }) {
     const left = 104, right = 46, max = Math.max(1.35, ...rows.map((r) => r[4])), x = scale(0, max, left, w - right), band = (h - 8) / Math.max(4, rows.length);
-    return svg(w, h, label, line(x(1), 2, x(1), h - 2, "#E09600", 'stroke-width="2"') + rows.map(([name, value, unit, threshold, ratio], i) => {
+    return svg(w, h, label, line(x(1), 2, x(1), h - 2, "#E09600", 'stroke-width="2"') + rows.map(([name, value, unit, threshold, ratio, attrs, dim], i) => {
       const y = 4 + band * i, bar = Math.min(26, band * .62), y0 = y + (band - bar) / 2, len = x(ratio) - left;
-      return `<g class="bar" ${tip([["Dấu hiệu", name], ["Đo được", signValue(value, unit)], ["Cho phép", signValue(threshold, unit)], ["So với mức cho phép", fmt(ratio * 100) + "%"]])}><rect x="0" y="${n(y)}" width="${n(w)}" height="${n(band)}" fill="transparent"/><path d="M${left} ${n(y0)}h${n(Math.max(0, len - 3))}q3 0 3 3v${n(bar - 6)}q0 3-3 3H${left}Z" fill="${ratio >= 1 ? "#B3261E" : "#7FA8D6"}"/>`
+      return `<g class="bar ${dim ? "dim" : ""}" ${attrs} ${tip([["Dấu hiệu", name], ["Đo được", signValue(value, unit)], ["Cho phép", signValue(threshold, unit)], ["So với mức cho phép", fmt(ratio * 100) + "%"]])}><rect x="0" y="${n(y)}" width="${n(w)}" height="${n(band)}" fill="transparent"/><path d="M${left} ${n(y0)}h${n(Math.max(0, len - 3))}q3 0 3 3v${n(bar - 6)}q0 3-3 3H${left}Z" fill="${ratio >= 1 ? "#B3261E" : "#7FA8D6"}"/>`
         + text(left - 8, y + band / 2 + 4, name, 'text-anchor="end"') + text(x(ratio) + 7, y + band / 2 + 4, fmt(ratio * 100) + "%", 'class="value" stroke="#fff" stroke-width="4" paint-order="stroke"') + "</g>";
     }).join(""));
   }
 
-  function siteMap({ M, motors, m, plan }) {
+  function rows(w, h, { label, rows: list, active }) {
+    const left = 104, right = 40, x = scale(0, Math.max(1, ...list.map((r) => r.value)), left, w - right), band = Math.min(80, h / Math.max(1, list.length));
+    return svg(w, h, label, list.map((r, i) => {
+      const y = band * i, bar = Math.min(40, band * .62), y0 = y + (band - bar) / 2, shape = (v, attrs) => `<rect x="${left}" y="${n(y0)}" width="${n(Math.max(v > 0 ? 1.5 : 0, x(v) - left))}" height="${n(bar)}" rx="2" fill="${r.color}" ${attrs}/>`;
+      return `<g class="bar" ${r.attrs} ${tip(r.tip)} tabindex="0" role="button" aria-label="${esc(`${r.name}, ${fmt(r.value)} giờ`)}"><rect y="${n(y)}" width="${n(w)}" height="${n(band)}" fill="transparent"/>${shape(r.value, active ? 'class="back"' : "")}${active && r.on ? shape(r.on, "") : ""}`
+        + text(left - 8, y + band / 2 + 4, r.name, 'text-anchor="end"') + text(x(r.value) + 7, y + band / 2 + 4, fmt(active ? r.on : r.value), 'class="value"') + "</g>";
+    }).join(""));
+  }
+
+  function siteMap({ M, motors, m, plan, faded }) {
     const y = (o) => 280 - o.y, special = motors.filter((o) => M.level(o) < 4 || o === m), normal = motors.filter((o) => !special.includes(o));
     let s = plan;
     if (m) s += `<g transform="matrix(1 0 0 -1 0 280)" stroke-linejoin="round"><polyline points="${m.route}" stroke="#fff" stroke-width="5"/><polyline points="${m.route}" stroke="#0B2E52" stroke-width="2.4" stroke-dasharray="6 3"/></g><circle cx="43" cy="156" r="4" fill="#0B2E52" stroke="#fff" stroke-width="1.2"/><text x="43" y="187" font-size="6.6" font-weight="600" fill="#0B2E52" text-anchor="middle">Xuất phát</text>`;
-    s += normal.map((o) => `<g data-motor="${o.code}"><circle cx="${o.x}" cy="${y(o)}" r="7" fill="transparent"/><circle cx="${o.x}" cy="${y(o)}" r="2.7" fill="#9FB0C2" stroke="#7E91A6" stroke-width=".5"/>${normal.length <= 14 ? `<text x="${o.x}" y="${y(o) + 11}" font-size="7" fill="#33475B" text-anchor="middle">${o.code}</text>` : ""}</g>`).join("");
+    s += normal.map((o) => `<g data-motor="${o.code}" class="${faded(o) ? "dim" : ""}"><circle cx="${o.x}" cy="${y(o)}" r="7" fill="transparent"/><circle cx="${o.x}" cy="${y(o)}" r="2.7" fill="#9FB0C2" stroke="#7E91A6" stroke-width=".5"/>${normal.length <= 14 ? `<text x="${o.x}" y="${y(o) + 11}" font-size="7" fill="#33475B" text-anchor="middle">${o.code}</text>` : ""}</g>`).join("");
     s += [...special].sort((a, b) => M.level(b) - M.level(a)).map((o) => {
       const k = M.level(o), color = ["", "#B3261E", "#B87A00", "#2370CD", "#2370CD"][k], stops = o.route.split(" "), before = +stops[stops.length - 2].split(",")[0];
       const edge = o.x > 420, nx = edge ? o.x - 17 : o === m && before > o.x ? o.x - 45 : o.x + 11, ny = edge ? y(o) + 17 : y(o);
-      return `<g data-motor="${o.code}" tabindex="0" role="button" aria-label="${esc(o.code + ", " + o.name)}">${k === 1 || o === m ? `<circle cx="${o.x}" cy="${y(o)}" r="13" fill="${color}" fill-opacity=".18"/>` : ""}${levelMark(k, o.x, y(o), k < 3 ? 7.5 : 6, 'stroke-width="1.2"')}<rect x="${nx}" y="${ny - 7}" width="34" height="14" rx="3" fill="${color}" stroke="#fff"/><text x="${nx + 17}" y="${ny + 3.4}" font-size="9.6" font-weight="700" fill="#fff" text-anchor="middle">${o.code}</text></g>`;
+      return `<g data-motor="${o.code}" class="${faded(o) ? "dim" : ""}" tabindex="0" role="button" aria-label="${esc(o.code + ", " + o.name)}">${k === 1 || o === m ? `<circle cx="${o.x}" cy="${y(o)}" r="13" fill="${color}" fill-opacity=".18"/>` : ""}${levelMark(k, o.x, y(o), k < 3 ? 7.5 : 6, 'stroke-width="1.2"')}<rect x="${nx}" y="${ny - 7}" width="34" height="14" rx="3" fill="${color}" stroke="#fff"/><text x="${nx + 17}" y="${ny + 3.4}" font-size="9.6" font-weight="700" fill="#fff" text-anchor="middle">${o.code}</text></g>`;
     }).join("");
     return `<svg width="100%" height="100%" viewBox="0 0 480 280" fill="none" role="group" aria-label="Bản đồ nhà máy">${s}</svg>`;
   }
   const small = (w, body, label) => `<svg width="${w}" height="24" viewBox="0 0 ${w} 24" role="img" aria-label="${esc(label)}">${body}</svg>`;
-  const levelIcon = (level, name) => small(24, levelMark(level, 12, 12, 9) + (level < 3 ? '<path d="M12 7.5V13M12 15V17" stroke="#fff" stroke-width="2"/>' : '<circle cx="12" cy="12" r="6.5" fill="#fff"/><circle cx="12" cy="12" r="3.4" fill="#2370CD"/>'), name);
+  const levelIcon = (level, name) => small(24, levelMark(level, 12, 12, 9) + (level < 3 ? '<path d="M12 7.5V13M12 15V17" stroke="#fff" stroke-width="2"/>' : `<circle cx="12" cy="12" r="6.5" fill="#fff"/><circle cx="12" cy="12" r="3.4" fill="${LEVEL_COLOR[level]}"/>`), name);
 
-  root.Charts = { LEVEL_COLOR, CAUSE_COLOR, esc, dot, key, legend, columns, temperature, signs, signValue, siteMap, levelIcon };
+  root.Charts = { LEVEL_COLOR, CAUSE_COLOR, esc, dot, key, legend, columns, rows, temperature, signs, signValue, siteMap, levelIcon };
 })(window);
