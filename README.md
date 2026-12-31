@@ -1,10 +1,10 @@
 # Dashboard cảnh báo nhiệt độ động cơ
 
-Dashboard cho biết **động cơ nào cần xử lý ngay, vì sao nóng và bao lâu nữa chạm giới hạn cách điện**. Dự án gồm bộ sinh dữ liệu, kho dữ liệu DuckDB, dự báo 14 ngày và hai bản dashboard: web và Power BI.
+Dashboard cho biết **máy nào đang quá nóng, vì sao, cần làm gì và bao lâu nữa tới giới hạn nhiệt**. Dự án gồm bộ sinh dữ liệu, kho dữ liệu DuckDB, dự báo 14 ngày và hai bản dashboard: web và Power BI.
 
 **[Xem bản web](https://khanhhun2k5.github.io/scada-dashboard/)** (không cần cài đặt, dùng được trên điện thoại)
 
-[![Trang Điều hành cảnh báo nhiệt độ trên bản web](docs/images/web_trang_chu.png)](https://khanhhun2k5.github.io/scada-dashboard/)
+[![Trang chủ của bản web: bản đồ nhà máy và các máy cần chú ý](docs/images/web_trang_chu.png)](https://khanhhun2k5.github.io/scada-dashboard/)
 
 > **Dữ liệu là mô phỏng:** 40 động cơ của một nhà máy xi măng giả định, từ 01/01/2025 đến 30/11/2026. Mặt bằng, tọa độ, GPS và các ngưỡng cảnh báo đều là giả định.
 
@@ -24,17 +24,26 @@ Dashboard cho biết **động cơ nào cần xử lý ngay, vì sao nóng và b
 
 | Trang | Câu hỏi được trả lời |
 |---|---|
-| Điều hành cảnh báo nhiệt độ | Máy nào cần sửa, nằm ở đâu, đi đường nào tới, cắt điện ở tủ nào? |
-| Xu hướng, mùa vụ và dự báo | Quá nhiệt tăng hay giảm, do đâu, khi nào máy chạm giới hạn? |
-| Chi tiết động cơ | Máy này bị gì, đã sửa mấy lần, sửa có hiệu quả không? |
+| [Trang chủ](https://khanhhun2k5.github.io/scada-dashboard/#trang-chu) | Máy nào đang quá nóng, vì sao, nằm ở đâu, đi đường nào tới, ngắt điện ở tủ nào? |
+| [Dự báo](https://khanhhun2k5.github.io/scada-dashboard/#xu-huong) | Khi nào máy tới giới hạn? Tuần nào, tháng nào, lúc nào trong ngày hay quá nóng? |
+| [Từng máy](https://khanhhun2k5.github.io/scada-dashboard/#dong-co) | Máy này có dấu hiệu gì bất thường, đã sửa mấy lần, sau khi sửa có mát hơn không? |
 
-Bấm một máy trên bản đồ hoặc trong bảng để xem riêng máy đó. Bộ lọc năm, tháng, khu vực, mức cảnh báo và động cơ dùng chung cho cả ba trang.
+Đầu mỗi trang có một câu kết luận và bốn con số chính.
 
-Bản web nói cùng nội dung bằng lời dễ hiểu hơn, ít biểu đồ hơn, và có thêm:
+| Dự báo | Từng máy |
+|---|---|
+| [![Trang Dự báo: nhiệt độ 14 ngày tới và số giờ quá nóng](docs/images/web_du_bao.png)](https://khanhhun2k5.github.io/scada-dashboard/#xu-huong) | [![Trang Từng máy: thông tin, dấu hiệu bất thường và nhật ký của DC-15](docs/images/web_tung_may.png)](https://khanhhun2k5.github.io/scada-dashboard/#dong-co) |
 
-- **Bảng số:** xem số liệu của từng biểu đồ; bấm tiêu đề cột để sắp xếp.
+### Cách dùng bản web
+
+- **Chọn máy:** bấm một máy trên bản đồ hoặc trong bảng để xem riêng máy đó; bấm lần nữa để bỏ chọn.
+- **Bộ lọc:** lọc theo năm, tháng, khu vực, mức và máy, dùng chung cho cả ba trang. Năm và tháng chỉ đổi các biểu đồ.
+- **Xem từng ngày:** ở trang Dự báo, bấm một cột tuần.
+- **Bảng số:** xem số liệu của biểu đồ; bấm tiêu đề cột để sắp xếp.
 - **In:** mỗi trang vừa một tờ A4 ngang.
 - **Điện thoại:** các thẻ xếp thành một hoặc hai cột; vuốt ngang để xem cả bản đồ.
+
+Bản Power BI cũng có ba trang với cùng số liệu, nhưng dùng thuật ngữ chuyên môn và nhiều biểu đồ hơn.
 
 ## Bắt đầu nhanh
 
